@@ -96,7 +96,7 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - **Language**: Java 17
 - **UI Framework**: Material Components for Android (`com.google.android.material:material:1.12.0`)
 - **Target SDK**: Android 14 (API 34)
-- **Minimum SDK**: Android 7.0 (API 24) — Wireless Debugging gated on Android 11+ (API 30)
+- **Minimum SDK**: Android 11 (API 30)
 - **Core APIs**: `TileService`, `Settings.Global` (`adb_enabled`, `adb_wifi_enabled`), `NsdManager` (`_adb-tls-connect._tcp`), `AlarmManager`, `ContentProvider`
 
 ---

@@ -7,6 +7,7 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
 import android.content.ContentResolver;
+import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -16,6 +17,7 @@ import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.database.ContentObserver;
+import android.database.Cursor;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -1770,32 +1772,58 @@ public class MainActivity extends AppCompatActivity {
             String errorMsg = null;
             try {
                 ContentResolver resolver = getContentResolver();
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
-                values.put(MediaStore.MediaColumns.MIME_TYPE, "application/x-bat");
-                values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                Uri queryUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+                String selection = MediaStore.MediaColumns.DISPLAY_NAME + " = ?";
+                String[] selectionArgs = new String[]{fileName};
 
-                try {
-                    Uri queryUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-                    String selection = MediaStore.MediaColumns.DISPLAY_NAME + " = ?";
-                    String[] selectionArgs = new String[]{fileName};
-                    resolver.delete(queryUri, selection, selectionArgs);
+                Uri targetUri = null;
+                try (Cursor cursor = resolver.query(queryUri, new String[]{MediaStore.MediaColumns._ID}, selection, selectionArgs, null)) {
+                    if (cursor != null && cursor.moveToFirst()) {
+                        long id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID));
+                        targetUri = ContentUris.withAppendedId(queryUri, id);
+                    }
                 } catch (Exception ignored) {
                 }
 
-                Uri uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values);
-                if (uri != null) {
-                    try (OutputStream os = resolver.openOutputStream(uri)) {
-                        if (os != null) {
-                            os.write(content.getBytes(StandardCharsets.UTF_8));
-                            os.flush();
-                            success = true;
+                if (targetUri != null) {
+                    try {
+                        try (OutputStream os = resolver.openOutputStream(targetUri, "rwt")) {
+                            if (os != null) {
+                                os.write(content.getBytes(StandardCharsets.UTF_8));
+                                os.flush();
+                                success = true;
+                            }
                         }
+                    } catch (Exception overwriteFailed) {
+                        targetUri = null;
                     }
-                    values.clear();
-                    values.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                    resolver.update(uri, values, null, null);
+                }
+
+                if (!success) {
+                    try {
+                        resolver.delete(queryUri, selection, selectionArgs);
+                    } catch (Exception ignored) {
+                    }
+
+                    ContentValues values = new ContentValues();
+                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+                    values.put(MediaStore.MediaColumns.MIME_TYPE, "application/x-bat");
+                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+                    Uri uri = resolver.insert(queryUri, values);
+                    if (uri != null) {
+                        try (OutputStream os = resolver.openOutputStream(uri, "wt")) {
+                            if (os != null) {
+                                os.write(content.getBytes(StandardCharsets.UTF_8));
+                                os.flush();
+                                success = true;
+                            }
+                        }
+                        values.clear();
+                        values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                        resolver.update(uri, values, null, null);
+                    }
                 }
             } catch (Exception e) {
                 errorMsg = e.getMessage();

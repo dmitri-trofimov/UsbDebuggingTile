@@ -96,7 +96,7 @@ public class UsbMonitorService extends Service {
         filter.addAction(Intent.ACTION_POWER_DISCONNECTED);
 
         try {
-            registerReceiver(usbStateReceiver, filter);
+            ContextCompat.registerReceiver(this, usbStateReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
             isReceiverRegistered = true;
         } catch (Exception e) {
             Log.e(TAG, "Failed to register usbStateReceiver", e);

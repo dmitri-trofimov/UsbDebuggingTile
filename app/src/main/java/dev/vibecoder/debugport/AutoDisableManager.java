@@ -40,11 +40,20 @@ public class AutoDisableManager {
     public static final int DEFAULT_TIMEOUT_MINUTES = 10;
     public static final int[] TIMEOUT_OPTIONS = {1, 5, 10, 15, 30, 60};
 
+    private static volatile boolean sPrefsMigrated = false;
+
     public static Context getSafeContext(Context context) {
         Context deviceContext = context.createDeviceProtectedStorageContext();
-        try {
-            deviceContext.moveSharedPreferencesFrom(context, PREFS_NAME);
-        } catch (Exception ignored) {
+        if (!sPrefsMigrated) {
+            synchronized (AutoDisableManager.class) {
+                if (!sPrefsMigrated) {
+                    try {
+                        deviceContext.moveSharedPreferencesFrom(context, PREFS_NAME);
+                    } catch (Exception ignored) {
+                    }
+                    sPrefsMigrated = true;
+                }
+            }
         }
         return deviceContext;
     }

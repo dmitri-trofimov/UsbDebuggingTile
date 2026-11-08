@@ -70,6 +70,8 @@ public class WirelessEndpointResolver {
             String currentIp = AdbSettingsHelper.getWifiIpv4Address(appContext);
             if (currentIp != null && !currentIp.equals(lastResolvedIp)) {
                 stop();
+                mainHandler.postDelayed(this::start, 300);
+                return;
             } else {
                 return;
             }
@@ -119,6 +121,13 @@ public class WirelessEndpointResolver {
                     if (currentSession != sessionId) return;
                     isDiscovering = false;
                     releaseMulticastLock();
+                    if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE) {
+                        mainHandler.postDelayed(() -> {
+                            if (currentSession == sessionId && !isDiscovering) {
+                                start();
+                            }
+                        }, 500);
+                    }
                 });
             }
 
