@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">DebugPort</string>
     <string name="tile_label">USB Debugging</string>
     <string name="wireless_tile_label">Wireless Debugging</string>
@@ -16,6 +16,7 @@
     <string name="hero_wireless_on">On • Wireless ADB port open on Wi-Fi</string>
     <string name="hero_wireless_off_ready">Off • Wi-Fi connected and ready</string>
     <string name="hero_wireless_off_no_wifi">Off • Connect to Wi-Fi to enable</string>
+    <string name="hero_wireless_off_closed">Off • Local Wi-Fi port is closed</string>
     <string name="hero_wireless_substrip_active">Auto-disables immediately if Wi-Fi disconnects</string>
     <string name="hero_wireless_substrip_action">Action required before QS tile can work</string>
     <string name="hero_wireless_substrip_setup">Setup required before enabling QS tile</string>
@@ -24,10 +25,13 @@
     <string name="hero_wireless_unsupported">Requires Android 11 or newer</string>
 
     <!-- Wireless Endpoint -->
-    <string name="wireless_endpoint_waiting_ip">Waiting for Wi-Fi IP...</string>
+    <string name="wireless_endpoint_waiting_ip">Waiting for Wi-Fi IP&#8230;</string>
     <string name="wireless_endpoint_check_wifi">Check Wi-Fi network connection</string>
-    <string name="wireless_endpoint_resolving_port">%1$s • Resolving port...</string>
+    <string name="wireless_endpoint_resolving_port">%1$s • Resolving port&#8230;</string>
     <string name="wireless_endpoint_discovering_port">Discovering active wireless ADB port</string>
+    <string name="resolving_ip_port">Resolving IP:Port&#8230;</string>
+    <string name="resolving_dynamic_port">Resolving dynamic port&#8230;</string>
+    <string name="btn_open_wireless_settings">Open wireless debugging settings</string>
     <string name="adb_connect_cmd">adb connect %1$s</string>
 
     <!-- Auto-Disable Countdowns -->
@@ -35,13 +39,22 @@
     <string name="auto_lock_armed_will_activate">Armed • Will activate when USB debugging is enabled</string>
     <string name="auto_lock_cable_connected">USB cable connected • Port actively in use</string>
     <string name="auto_lock_unplugged_countdown">Unplugged • Auto-disabling in %1$s</string>
-    <string name="auto_lock_unplugged_disabling">Unplugged • Disabling USB debugging...</string>
+    <string name="auto_lock_unplugged_disabling">Unplugged • Disabling USB debugging&#8230;</string>
     <string name="auto_lock_armed_waiting_disconnect">Armed • Waiting for disconnect</string>
+    <string name="auto_lock_card_title">Auto-Lock on Disconnect</string>
+    <string name="auto_lock_card_subtitle">Disable debugging when cable is unplugged</string>
+    <string name="unplug_grace_period_label">Unplug Grace Period</string>
+    <string name="default_usb_timeout_text">10 min</string>
+    <string name="auto_lock_footer_note">Arms automatically when USB debugging is enabled</string>
 
     <string name="session_auto_lock_disabled">Session auto-lock is disabled</string>
     <string name="session_auto_lock_armed">Armed • Countdown starts as soon as debugging turns on</string>
     <string name="session_auto_lock_active_countdown">Active • Auto-disabling in %1$s</string>
-    <string name="session_auto_lock_ended_disabling">Session ended • Disabling Wireless debugging...</string>
+    <string name="session_auto_lock_ended_disabling">Session ended • Disabling Wireless debugging&#8230;</string>
+    <string name="session_auto_lock_title">Session Auto-Lock</string>
+    <string name="session_auto_lock_subtitle">Automatically disable after a fixed time limit</string>
+    <string name="time_limit_label">Time Limit</string>
+    <string name="default_wireless_timeout_text">30 min</string>
 
     <!-- Status Section -->
     <string name="status_title_ready">Device Status</string>
@@ -49,17 +62,73 @@
     <string name="badge_granted">Granted</string>
     <string name="badge_missing">Missing</string>
     <string name="badge_active">Active</string>
+    <string name="badge_off">Off</string>
     <string name="badge_off_settings">Off in Settings</string>
     <string name="badge_frozen">Frozen</string>
     <string name="badge_enable">Enable</string>
+    <string name="badge_all_ready">All Ready</string>
+    <string name="status_checking">Checking&#8230;</string>
+    <string name="tile_permission_title">Tile Permission</string>
+    <string name="auto_blocker_title">Samsung Auto Blocker</string>
 
     <string name="status_permission_granted">Authorized for USB &amp; Wireless tiles</string>
     <string name="status_permission_missing">WRITE_SECURE_SETTINGS missing</string>
     <string name="status_auto_blocker_active">May block developer debugging</string>
     <string name="status_auto_blocker_off">Safe for ADB debugging (Unfrozen)</string>
     <string name="status_auto_blocker_frozen">Safe for ADB debugging (Frozen)</string>
+    <string name="instruction_grant_permission">Run once from PC via ADB to authorize both Quick Settings tiles:</string>
+    <string name="instruction_auto_blocker">Disable Auto Blocker via ADB so it does not block developer debugging:</string>
+    <string name="notifications_disabled_title">Notifications Disabled</string>
+    <string name="notifications_disabled_subtitle">Auto-lock alerts &amp; QS tile messages will be silent</string>
 
-    <!-- Export Buttons -->
+    <!-- Export Buttons & Commands -->
     <string name="btn_export_setup_script">Export 1-Click Setup Script (.bat)</string>
     <string name="btn_export_permission_script">Export Permission Script (.bat)</string>
+    <string name="export_footer_note">Automates the remaining PC setup via USB in 1 double-click</string>
+    <string name="cmd_grant_permission">adb shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="cmd_freeze_rampart" tools:ignore="TypographyDashes">adb shell pm disable-user --user 0 com.samsung.android.rampart</string>
+
+    <!-- Bottom Sheet Strings -->
+    <string name="sheet_perm_needed_title">Permission Needed</string>
+    <string name="perm_write_secure_settings">WRITE_SECURE_SETTINGS</string>
+    <string name="sheet_perm_desc">Android restricts automatic toggle to prevent unauthorized software from modifying system state. You can toggle it manually in Developer Options, or grant the permission once from your PC for 1-tap switching.</string>
+    <string name="sheet_btn_open_dev_settings">Open Developer Options</string>
+    <string name="sheet_permanent_fix_label">Permanent 1-Tap Access via PC:</string>
+    <string name="sheet_btn_export_bat">Export grant_permission.bat</string>
+
+    <!-- Content Descriptions -->
+    <string name="desc_usb_adb_state_icon">USB ADB State Icon</string>
+    <string name="desc_readiness_icon">Readiness icon</string>
+    <string name="desc_auto_lock_icon">Auto-Lock Icon</string>
+    <string name="desc_usb_timeout_slider">USB timeout slider</string>
+    <string name="desc_wireless_adb_state_icon">Wireless ADB State Icon</string>
+    <string name="desc_wireless_readiness_icon">Wireless readiness icon</string>
+    <string name="desc_copy_adb_connect">Copy adb connect command</string>
+    <string name="desc_share_adb_connect">Share adb connect command</string>
+    <string name="desc_pair_device_icon">Pair device icon</string>
+    <string name="desc_opens_system_settings">Opens system settings</string>
+    <string name="desc_wireless_session_auto_lock_icon">Wireless Session Auto-Lock Icon</string>
+    <string name="desc_how_auto_lock_works">How Session Auto-Lock and ADB reset work</string>
+    <string name="desc_wireless_session_timeout_slider">Wireless session timeout slider</string>
+    <string name="desc_permission">Permission</string>
+    <string name="desc_why_permission_needed">Why is permission needed?</string>
+    <string name="desc_auto_blocker">Auto Blocker</string>
+    <string name="desc_why_freeze_auto_blocker">Why freeze Auto Blocker?</string>
+    <string name="desc_notification_status">Notification Status</string>
+    <string name="desc_export_icon">Export icon</string>
+    <string name="desc_what_setup_script_does">What does the setup script do?</string>
+    <string name="desc_permission_alert">Permission Alert</string>
+    <string name="desc_copy_cmd">Copy command</string>
+    <string name="desc_share_to_pc">Share to PC</string>
+    <string name="desc_why_needed">Why is this needed?</string>
+
+    <!-- Slider step markers -->
+    <string name="time_1m">1m</string>
+    <string name="time_5m">5m</string>
+    <string name="time_10m">10m</string>
+    <string name="time_15m">15m</string>
+    <string name="time_30m">30m</string>
+    <string name="time_1h">1h</string>
+    <string name="time_2h">2h</string>
+    <string name="time_4h">4h</string>
 </resources>

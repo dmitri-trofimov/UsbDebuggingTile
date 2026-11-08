@@ -83,7 +83,7 @@
                                 android:layout_gravity="center"
                                 android:src="@drawable/ic_qs_adb"
                                 app:tint="?attr/colorOnSurfaceVariant"
-                                android:contentDescription="USB ADB State Icon" />
+                                android:contentDescription="@string/desc_usb_adb_state_icon" />
                         </com.google.android.material.card.MaterialCardView>
 
                         <LinearLayout
@@ -98,7 +98,7 @@
                                 android:id="@+id/textHeroTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="USB Debugging"
+                                android:text="@string/hero_usb_title"
                                 android:textAppearance="?attr/textAppearanceTitleMedium"
                                 android:fontFamily="sans-serif-bold"
                                 android:textColor="?attr/colorOnSurface" />
@@ -107,7 +107,7 @@
                                 android:id="@+id/textHeroSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Off • Physical port is secure"
+                                android:text="@string/hero_usb_off"
                                 android:textAppearance="?attr/textAppearanceBodySmall"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
@@ -137,7 +137,7 @@
                             android:layout_height="16dp"
                             android:src="@drawable/ic_check_circle"
                             app:tint="?attr/colorOnSurfaceVariant"
-                            android:contentDescription="Readiness icon" />
+                            android:contentDescription="@string/desc_readiness_icon" />
 
                         <TextView
                             android:id="@+id/textHeroSubstrip"
@@ -145,7 +145,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:layout_marginStart="8dp"
-                            android:text="Tap switch or QS tile to enable debugging"
+                            android:text="@string/hero_usb_tap_to_enable"
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
@@ -192,7 +192,7 @@
                                 android:layout_gravity="center"
                                 android:src="@drawable/ic_timer"
                                 app:tint="?attr/colorOnSurfaceVariant"
-                                android:contentDescription="Auto-Lock Icon" />
+                                android:contentDescription="@string/desc_auto_lock_icon" />
                         </com.google.android.material.card.MaterialCardView>
 
                         <LinearLayout
@@ -206,7 +206,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Auto-Lock on Disconnect"
+                                android:text="@string/auto_lock_card_title"
                                 android:textAppearance="?attr/textAppearanceTitleMedium"
                                 android:fontFamily="sans-serif-bold"
                                 android:textColor="?attr/colorOnSurface" />
@@ -215,7 +215,7 @@
                                 android:id="@+id/textAutoDisableSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Disable debugging when cable is unplugged"
+                                android:text="@string/auto_lock_card_subtitle"
                                 android:textAppearance="?attr/textAppearanceBodySmall"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
@@ -252,7 +252,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Unplug Grace Period"
+                                android:text="@string/unplug_grace_period_label"
                                 android:textAppearance="?attr/textAppearanceLabelMedium"
                                 android:fontFamily="sans-serif-bold"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
@@ -273,7 +273,7 @@
                                     android:paddingEnd="10dp"
                                     android:paddingTop="3dp"
                                     android:paddingBottom="3dp"
-                                    android:text="10 min"
+                                    android:text="@string/default_usb_timeout_text"
                                     android:textAppearance="?attr/textAppearanceLabelLarge"
                                     android:fontFamily="sans-serif-black"
                                     android:textColor="?attr/colorOnSecondaryContainer" />
@@ -289,7 +289,7 @@
                             android:stepSize="1.0"
                             android:value="2.0"
                             app:tickVisible="true"
-                            android:contentDescription="USB timeout slider" />
+                            android:contentDescription="@string/desc_usb_timeout_slider" />
 
                         <androidx.constraintlayout.widget.ConstraintLayout
                             android:id="@+id/layoutSliderLabels"
@@ -304,7 +304,7 @@
                                 android:id="@+id/labelTimeout1m"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="1m"
+                                android:text="@string/time_1m"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toStartOf="parent"
@@ -316,7 +316,7 @@
                                 android:id="@+id/labelTimeout5m"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="5m"
+                                android:text="@string/time_5m"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toEndOf="@id/labelTimeout1m"
@@ -327,7 +327,7 @@
                                 android:id="@+id/labelTimeout10m"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="10m"
+                                android:text="@string/time_10m"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toEndOf="@id/labelTimeout5m"
@@ -338,7 +338,7 @@
                                 android:id="@+id/labelTimeout15m"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="15m"
+                                android:text="@string/time_15m"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toEndOf="@id/labelTimeout10m"
@@ -349,7 +349,7 @@
                                 android:id="@+id/labelTimeout30m"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="30m"
+                                android:text="@string/time_30m"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toEndOf="@id/labelTimeout15m"
@@ -360,7 +360,7 @@
                                 android:id="@+id/labelTimeout1h"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="1h"
+                                android:text="@string/time_1h"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toEndOf="@id/labelTimeout30m"
@@ -372,7 +372,7 @@
                             android:id="@+id/textAutoDisableStatus"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Arms automatically when USB debugging is enabled"
+                            android:text="@string/auto_lock_footer_note"
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
@@ -427,7 +427,7 @@
                                 android:layout_gravity="center"
                                 android:src="@drawable/ic_qs_wireless_adb"
                                 app:tint="?attr/colorOnSurfaceVariant"
-                                android:contentDescription="Wireless ADB State Icon" />
+                                android:contentDescription="@string/desc_wireless_adb_state_icon" />
                         </com.google.android.material.card.MaterialCardView>
 
                         <LinearLayout
@@ -442,7 +442,7 @@
                                 android:id="@+id/textWirelessHeroTitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Wireless Debugging"
+                                android:text="@string/hero_wireless_title"
                                 android:textAppearance="?attr/textAppearanceTitleMedium"
                                 android:fontFamily="sans-serif-bold"
                                 android:textColor="?attr/colorOnSurface" />
@@ -451,7 +451,7 @@
                                 android:id="@+id/textWirelessHeroSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Off • Local Wi-Fi port is closed"
+                                android:text="@string/hero_wireless_off_closed"
                                 android:textAppearance="?attr/textAppearanceBodySmall"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
@@ -481,7 +481,7 @@
                             android:layout_height="16dp"
                             android:src="@drawable/ic_check_circle"
                             app:tint="?attr/colorOnSurfaceVariant"
-                            android:contentDescription="Wireless readiness icon" />
+                            android:contentDescription="@string/desc_wireless_readiness_icon" />
 
                         <TextView
                             android:id="@+id/textWirelessHeroSubstrip"
@@ -489,7 +489,7 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:layout_marginStart="8dp"
-                            android:text="Tap switch or QS tile to enable over Wi-Fi"
+                            android:text="@string/hero_wireless_substrip_tap_to_enable"
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
@@ -535,7 +535,7 @@
                                 android:id="@+id/textWirelessEndpoint"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Resolving IP:Port..."
+                                android:text="@string/resolving_ip_port"
                                 android:fontFamily="monospace"
                                 android:textAppearance="?attr/textAppearanceBodyMedium"
                                 android:textStyle="bold"
@@ -546,7 +546,7 @@
                                 android:id="@+id/textWirelessEndpointSub"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Resolving dynamic port..."
+                                android:text="@string/resolving_dynamic_port"
                                 android:textAppearance="?attr/textAppearanceBodySmall"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
@@ -574,7 +574,7 @@
                                     android:src="@drawable/ic_content_copy"
                                     app:tint="?attr/colorOnSurfaceVariant"
                                     android:background="?attr/selectableItemBackgroundBorderless"
-                                    android:contentDescription="Copy adb connect command"
+                                    android:contentDescription="@string/desc_copy_adb_connect"
                                     android:clickable="true"
                                     android:focusable="true" />
 
@@ -592,7 +592,7 @@
                                     android:src="@drawable/ic_share"
                                     app:tint="?attr/colorOnSurfaceVariant"
                                     android:background="?attr/selectableItemBackgroundBorderless"
-                                    android:contentDescription="Share adb connect command"
+                                    android:contentDescription="@string/desc_share_adb_connect"
                                     android:clickable="true"
                                     android:focusable="true" />
                             </LinearLayout>
@@ -626,7 +626,7 @@
                             android:layout_height="18dp"
                             android:src="@drawable/ic_qr_code"
                             app:tint="@color/wireless_accent"
-                            android:contentDescription="Pair device icon" />
+                            android:contentDescription="@string/desc_pair_device_icon" />
 
                         <TextView
                             android:layout_width="0dp"
@@ -634,7 +634,7 @@
                             android:layout_weight="1"
                             android:layout_marginStart="10dp"
                             android:layout_marginEnd="8dp"
-                            android:text="Open wireless debugging settings"
+                            android:text="@string/btn_open_wireless_settings"
                             android:textAppearance="?attr/textAppearanceLabelLarge"
                             android:fontFamily="sans-serif-bold"
                             android:textColor="@color/wireless_accent" />
@@ -644,7 +644,7 @@
                             android:layout_height="18dp"
                             android:src="@drawable/ic_open_in_new"
                             app:tint="@color/wireless_accent"
-                            android:contentDescription="Opens system settings" />
+                            android:contentDescription="@string/desc_opens_system_settings" />
                     </LinearLayout>
 
                 </LinearLayout>
@@ -688,7 +688,7 @@
                                 android:layout_gravity="center"
                                 android:src="@drawable/ic_timer"
                                 app:tint="?attr/colorOnSurfaceVariant"
-                                android:contentDescription="Wireless Session Auto-Lock Icon" />
+                                android:contentDescription="@string/desc_wireless_session_auto_lock_icon" />
                         </com.google.android.material.card.MaterialCardView>
 
                         <LinearLayout
@@ -702,7 +702,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Session Auto-Lock"
+                                android:text="@string/session_auto_lock_title"
                                 android:textAppearance="?attr/textAppearanceTitleMedium"
                                 android:fontFamily="sans-serif-bold"
                                 android:textColor="?attr/colorOnSurface" />
@@ -711,7 +711,7 @@
                                 android:id="@+id/textWirelessAutoDisableSubtitle"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Automatically disable after a fixed time limit"
+                                android:text="@string/session_auto_lock_subtitle"
                                 android:textAppearance="?attr/textAppearanceBodySmall"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
@@ -725,7 +725,7 @@
                             android:src="@drawable/ic_help_outline"
                             app:tint="?attr/colorOnSurfaceVariant"
                             android:background="?attr/selectableItemBackgroundBorderless"
-                            android:contentDescription="How Session Auto-Lock and ADB reset work"
+                            android:contentDescription="@string/desc_how_auto_lock_works"
                             android:clickable="true"
                             android:focusable="true" />
 
@@ -761,7 +761,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="Time Limit"
+                                android:text="@string/time_limit_label"
                                 android:textAppearance="?attr/textAppearanceLabelMedium"
                                 android:fontFamily="sans-serif-bold"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
@@ -782,7 +782,7 @@
                                     android:paddingEnd="10dp"
                                     android:paddingTop="3dp"
                                     android:paddingBottom="3dp"
-                                    android:text="30 min"
+                                    android:text="@string/default_wireless_timeout_text"
                                     android:textAppearance="?attr/textAppearanceLabelLarge"
                                     android:fontFamily="sans-serif-black"
                                     android:textColor="?attr/colorOnSecondaryContainer" />
@@ -799,7 +799,7 @@
                             android:stepSize="1.0"
                             android:value="2.0"
                             app:tickVisible="true"
-                            android:contentDescription="Wireless session timeout slider" />
+                            android:contentDescription="@string/desc_wireless_session_timeout_slider" />
 
                         <androidx.constraintlayout.widget.ConstraintLayout
                             android:id="@+id/layoutWirelessSliderLabels"
@@ -814,7 +814,7 @@
                                 android:id="@+id/labelWifi5m"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="5m"
+                                android:text="@string/time_5m"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toStartOf="parent"
@@ -826,7 +826,7 @@
                                 android:id="@+id/labelWifi15m"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="15m"
+                                android:text="@string/time_15m"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toEndOf="@id/labelWifi5m"
@@ -837,7 +837,7 @@
                                 android:id="@+id/labelWifi30m"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="30m"
+                                android:text="@string/time_30m"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toEndOf="@id/labelWifi15m"
@@ -848,7 +848,7 @@
                                 android:id="@+id/labelWifi1h"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="1h"
+                                android:text="@string/time_1h"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toEndOf="@id/labelWifi30m"
@@ -859,7 +859,7 @@
                                 android:id="@+id/labelWifi2h"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="2h"
+                                android:text="@string/time_2h"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toEndOf="@id/labelWifi1h"
@@ -870,7 +870,7 @@
                                 android:id="@+id/labelWifi4h"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="4h"
+                                android:text="@string/time_4h"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:textColor="?attr/colorOnSurfaceVariant"
                                 app:layout_constraintStart_toEndOf="@id/labelWifi2h"
@@ -882,7 +882,7 @@
                             android:id="@+id/textWirelessAutoDisableStatus"
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Armed • Countdown starts as soon as debugging turns on"
+                            android:text="@string/session_auto_lock_armed"
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
@@ -909,7 +909,7 @@
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
-                    android:text="Device Status &amp; Actions"
+                    android:text="@string/status_title_actions"
                     android:textAppearance="?attr/textAppearanceTitleSmall"
                     android:fontFamily="sans-serif-black"
                     android:textColor="?attr/colorOnSurfaceVariant" />
@@ -928,7 +928,7 @@
                         android:layout_height="wrap_content"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="2dp"
-                        android:text="All Ready"
+                        android:text="@string/badge_all_ready"
                         android:textAppearance="?attr/textAppearanceLabelSmall"
                         android:fontFamily="sans-serif-bold"
                         android:textColor="?attr/colorOnPrimaryContainer" />
@@ -965,7 +965,7 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_check_circle"
-                            android:contentDescription="Permission" />
+                            android:contentDescription="@string/desc_permission" />
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -977,7 +977,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Tile Permission"
+                                android:text="@string/tile_permission_title"
                                 android:textAppearance="?attr/textAppearanceTitleMedium"
                                 android:fontFamily="sans-serif-bold"
                                 android:textColor="?attr/colorOnSurface" />
@@ -986,7 +986,7 @@
                                 android:id="@+id/textPermissionStatus"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Checking..."
+                                android:text="@string/status_checking"
                                 android:textAppearance="?attr/textAppearanceBodySmall"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
@@ -1005,7 +1005,7 @@
                                 android:layout_height="wrap_content"
                                 android:paddingHorizontal="10dp"
                                 android:paddingVertical="4dp"
-                                android:text="Granted"
+                                android:text="@string/badge_granted"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:fontFamily="sans-serif-black"
                                 android:textColor="?attr/colorOnPrimaryContainer" />
@@ -1029,7 +1029,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Run once from PC via ADB to authorize both Quick Settings tiles:"
+                            android:text="@string/instruction_grant_permission"
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?attr/colorOnSurfaceVariant"
                             android:layout_marginBottom="8dp" />
@@ -1047,7 +1047,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:padding="8dp"
-                                android:text="adb shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS"
+                                android:text="@string/cmd_grant_permission"
                                 android:fontFamily="monospace"
                                 android:textAppearance="?attr/textAppearanceBodySmall"
                                 android:textColor="?attr/colorOnSurface"
@@ -1081,7 +1081,7 @@
                                         android:src="@drawable/ic_content_copy"
                                         app:tint="?attr/colorOnSurfaceVariant"
                                         android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:contentDescription="Copy command"
+                                        android:contentDescription="@string/desc_copy_cmd"
                                         android:clickable="true"
                                         android:focusable="true" />
 
@@ -1099,7 +1099,7 @@
                                         android:src="@drawable/ic_share"
                                         app:tint="?attr/colorOnSurfaceVariant"
                                         android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:contentDescription="Share to PC"
+                                        android:contentDescription="@string/desc_share_to_pc"
                                         android:clickable="true"
                                         android:focusable="true" />
 
@@ -1117,7 +1117,7 @@
                                         android:src="@drawable/ic_help_outline"
                                         app:tint="?attr/colorOnSurfaceVariant"
                                         android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:contentDescription="Why is permission needed?"
+                                        android:contentDescription="@string/desc_why_permission_needed"
                                         android:clickable="true"
                                         android:focusable="true" />
                                 </LinearLayout>
@@ -1159,7 +1159,7 @@
                             android:layout_width="24dp"
                             android:layout_height="24dp"
                             android:src="@drawable/ic_check_circle"
-                            android:contentDescription="Auto Blocker" />
+                            android:contentDescription="@string/desc_auto_blocker" />
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -1171,7 +1171,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Samsung Auto Blocker"
+                                android:text="@string/auto_blocker_title"
                                 android:textAppearance="?attr/textAppearanceTitleMedium"
                                 android:fontFamily="sans-serif-bold"
                                 android:textColor="?attr/colorOnSurface" />
@@ -1180,7 +1180,7 @@
                                 android:id="@+id/textAutoBlockerStatus"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Checking..."
+                                android:text="@string/status_checking"
                                 android:textAppearance="?attr/textAppearanceBodySmall"
                                 android:textColor="?attr/colorOnSurfaceVariant" />
                         </LinearLayout>
@@ -1199,7 +1199,7 @@
                                 android:layout_height="wrap_content"
                                 android:paddingHorizontal="10dp"
                                 android:paddingVertical="4dp"
-                                android:text="Off"
+                                android:text="@string/badge_off"
                                 android:textAppearance="?attr/textAppearanceLabelSmall"
                                 android:fontFamily="sans-serif-black"
                                 android:textColor="?attr/colorOnPrimaryContainer" />
@@ -1223,7 +1223,7 @@
                         <TextView
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:text="Disable Auto Blocker via ADB so it does not block developer debugging:"
+                            android:text="@string/instruction_auto_blocker"
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?attr/colorOnSurfaceVariant"
                             android:layout_marginBottom="8dp" />
@@ -1241,7 +1241,7 @@
                                 android:layout_width="match_parent"
                                 android:layout_height="wrap_content"
                                 android:padding="8dp"
-                                android:text="adb shell pm disable-user --user 0 com.samsung.android.rampart"
+                                android:text="@string/cmd_freeze_rampart"
                                 android:fontFamily="monospace"
                                 android:textAppearance="?attr/textAppearanceBodySmall"
                                 android:textColor="?attr/colorOnSurface"
@@ -1275,7 +1275,7 @@
                                         android:src="@drawable/ic_content_copy"
                                         app:tint="?attr/colorOnSurfaceVariant"
                                         android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:contentDescription="Copy command"
+                                        android:contentDescription="@string/desc_copy_cmd"
                                         android:clickable="true"
                                         android:focusable="true" />
 
@@ -1293,7 +1293,7 @@
                                         android:src="@drawable/ic_share"
                                         app:tint="?attr/colorOnSurfaceVariant"
                                         android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:contentDescription="Share to PC"
+                                        android:contentDescription="@string/desc_share_to_pc"
                                         android:clickable="true"
                                         android:focusable="true" />
 
@@ -1311,7 +1311,7 @@
                                         android:src="@drawable/ic_help_outline"
                                         app:tint="?attr/colorOnSurfaceVariant"
                                         android:background="?attr/selectableItemBackgroundBorderless"
-                                        android:contentDescription="Why freeze Auto Blocker?"
+                                        android:contentDescription="@string/desc_why_freeze_auto_blocker"
                                         android:clickable="true"
                                         android:focusable="true" />
                                 </LinearLayout>
@@ -1349,7 +1349,7 @@
                         android:layout_width="24dp"
                         android:layout_height="24dp"
                         android:src="@drawable/ic_error_outline"
-                        android:contentDescription="Notification Status" />
+                        android:contentDescription="@string/desc_notification_status" />
 
                     <LinearLayout
                         android:layout_width="0dp"
@@ -1361,7 +1361,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Notifications Disabled"
+                            android:text="@string/notifications_disabled_title"
                             android:textAppearance="?attr/textAppearanceTitleMedium"
                             android:fontFamily="sans-serif-bold"
                             android:textColor="?attr/colorOnSurface" />
@@ -1370,7 +1370,7 @@
                             android:id="@+id/textNotificationStatus"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Auto-lock alerts &amp; QS tile messages will be silent"
+                            android:text="@string/notifications_disabled_subtitle"
                             android:textAppearance="?attr/textAppearanceBodySmall"
                             android:textColor="?attr/colorOnSurfaceVariant" />
                     </LinearLayout>
@@ -1389,7 +1389,7 @@
                             android:layout_height="wrap_content"
                             android:paddingHorizontal="10dp"
                             android:paddingVertical="4dp"
-                            android:text="Enable"
+                            android:text="@string/badge_enable"
                             android:textAppearance="?attr/textAppearanceLabelSmall"
                             android:fontFamily="sans-serif-black"
                             android:textColor="?attr/colorOnErrorContainer" />
@@ -1437,14 +1437,14 @@
                                 android:layout_height="20dp"
                                 android:src="@drawable/ic_download"
                                 app:tint="?attr/colorOnSecondaryContainer"
-                                android:contentDescription="Export icon" />
+                                android:contentDescription="@string/desc_export_icon" />
 
                             <TextView
                                 android:id="@+id/textExportScriptLabel"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginStart="8dp"
-                                android:text="Export 1-Click Setup Script (.bat)"
+                                android:text="@string/btn_export_setup_script"
                                 android:textAppearance="?attr/textAppearanceBodyMedium"
                                 android:fontFamily="sans-serif-medium"
                                 android:textColor="?attr/colorOnSecondaryContainer" />
@@ -1462,7 +1462,7 @@
                             android:background="?attr/selectableItemBackground"
                             android:clickable="true"
                             android:focusable="true"
-                            android:contentDescription="What does the setup script do?">
+                            android:contentDescription="@string/desc_what_setup_script_does">
 
                             <ImageView
                                 android:layout_width="20dp"
@@ -1480,7 +1480,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:text="Automates the remaining PC setup via USB in 1 double-click"
+                    android:text="@string/export_footer_note"
                     android:textAppearance="?attr/textAppearanceBodySmall"
                     android:textColor="?attr/colorOnSurfaceVariant"
                     android:layout_marginTop="8dp" />

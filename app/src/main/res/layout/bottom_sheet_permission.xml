@@ -34,7 +34,7 @@
                 android:layout_gravity="center"
                 android:src="@drawable/ic_error_outline"
                 app:tint="?attr/colorOnErrorContainer"
-                android:contentDescription="Permission Alert" />
+                android:contentDescription="@string/desc_permission_alert" />
         </com.google.android.material.card.MaterialCardView>
 
         <LinearLayout
@@ -47,7 +47,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Permission Needed"
+                android:text="@string/sheet_perm_needed_title"
                 android:textAppearance="?attr/textAppearanceTitleLarge"
                 android:fontFamily="sans-serif-black"
                 android:textColor="?attr/colorOnSurface" />
@@ -55,7 +55,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="WRITE_SECURE_SETTINGS"
+                android:text="@string/perm_write_secure_settings"
                 android:textAppearance="?attr/textAppearanceLabelMedium"
                 android:textColor="?attr/colorError" />
         </LinearLayout>
@@ -65,17 +65,17 @@
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Android restricts automatic toggle to prevent unauthorized software from modifying system state. You can toggle it manually in Developer Options, or grant the permission once from your PC for 1-tap switching."
+        android:text="@string/sheet_perm_desc"
         android:textAppearance="?attr/textAppearanceBodyMedium"
         android:textColor="?attr/colorOnSurfaceVariant"
         android:layout_marginBottom="24dp" />
 
-    <!-- Primary Action: M3 Tonal Button with Settings Icon (Soft, not too bright, clearly clickable) -->
+    <!-- Primary Action: M3 Tonal Button with Settings Icon -->
     <com.google.android.material.button.MaterialButton
         android:id="@+id/btnOpenDevSettings"
         android:layout_width="match_parent"
         android:layout_height="56dp"
-        android:text="Open Developer Options"
+        android:text="@string/sheet_btn_open_dev_settings"
         app:icon="@drawable/ic_settings"
         app:iconSize="20dp"
         app:iconPadding="10dp"
@@ -90,13 +90,13 @@
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="Permanent 1-Tap Access via PC:"
+        android:text="@string/sheet_permanent_fix_label"
         android:textAppearance="?attr/textAppearanceLabelLarge"
         android:fontFamily="sans-serif-black"
         android:textColor="?attr/colorOnSurface"
         android:layout_marginBottom="8dp" />
 
-    <!-- Option 2: Sleek Joined Tonal Pill Capsule -->
+    <!-- Sleek Joined Tonal Pill Capsule -->
     <com.google.android.material.card.MaterialCardView
         android:id="@+id/cardSheetCommandContainer"
         android:layout_width="match_parent"
@@ -119,14 +119,14 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="adb shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS"
+                android:text="@string/cmd_grant_permission"
                 android:fontFamily="monospace"
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 android:textColor="?attr/colorOnSurface"
                 android:textIsSelectable="true"
                 android:layout_marginEnd="8dp" />
 
-            <!-- Joined Tonal Action Pill [ Copy | Share ] -->
+            <!-- Joined Tonal Action Pill [ Copy | Share | Help ] -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -149,7 +149,7 @@
                         android:src="@drawable/ic_content_copy"
                         app:tint="?attr/colorOnSurfaceVariant"
                         android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="Copy command"
+                        android:contentDescription="@string/desc_copy_cmd"
                         android:clickable="true"
                         android:focusable="true" />
 
@@ -167,7 +167,7 @@
                         android:src="@drawable/ic_share"
                         app:tint="?attr/colorOnSurfaceVariant"
                         android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="Share to PC"
+                        android:contentDescription="@string/desc_share_to_pc"
                         android:clickable="true"
                         android:focusable="true" />
 
@@ -185,7 +185,7 @@
                         android:src="@drawable/ic_help_outline"
                         app:tint="?attr/colorOnSurfaceVariant"
                         android:background="?attr/selectableItemBackgroundBorderless"
-                        android:contentDescription="Why is this needed?"
+                        android:contentDescription="@string/desc_why_needed"
                         android:clickable="true"
                         android:focusable="true" />
                 </LinearLayout>
@@ -200,7 +200,7 @@
         android:layout_width="match_parent"
         android:layout_height="52dp"
         android:layout_marginTop="12dp"
-        android:text="Export grant_permission.bat"
+        android:text="@string/sheet_btn_export_bat"
         app:icon="@drawable/ic_download"
         app:iconSize="20dp"
         app:iconPadding="10dp"

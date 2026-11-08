@@ -63,6 +63,15 @@ public class UsbDebugTileService extends TileService {
             return;
         }
 
+        if (isLocked()) {
+            unlockAndRun(this::performToggle);
+            return;
+        }
+
+        performToggle();
+    }
+
+    private void performToggle() {
         boolean isAdbOn = AdbSettingsHelper.isUsbAdbEnabled(this);
         boolean targetState = !isAdbOn;
 

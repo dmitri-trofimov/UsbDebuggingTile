@@ -63,6 +63,12 @@ public class AdbControlProvider extends ContentProvider {
             return result;
         }
 
+        if (method == null || method.trim().isEmpty()) {
+            result.putBoolean("ok", false);
+            result.putString("error", "Missing method. Expected 'reset' or 'status'.");
+            return result;
+        }
+
         String normalized = method.trim().toLowerCase(Locale.US);
 
         switch (normalized) {

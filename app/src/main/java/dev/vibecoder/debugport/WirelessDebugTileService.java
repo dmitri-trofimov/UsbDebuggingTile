@@ -146,6 +146,15 @@ public class WirelessDebugTileService extends TileService {
             return;
         }
 
+        if (isLocked()) {
+            unlockAndRun(this::performToggle);
+            return;
+        }
+
+        performToggle();
+    }
+
+    private void performToggle() {
         boolean isWirelessOn = AdbSettingsHelper.isWirelessAdbEnabled(this);
 
         if (!isWirelessOn && !AdbSettingsHelper.isWifiConnected(this)) {
