@@ -41,6 +41,21 @@ public class AutoDisableManager {
     public static final int[] TIMEOUT_OPTIONS = {1, 5, 10, 15, 30, 60};
 
     private static volatile boolean sPrefsMigrated = false;
+    private static volatile int sCachedBootCount = -1;
+
+    public static int getCurrentBootCount(Context context) {
+        if (sCachedBootCount == -1) {
+            synchronized (AutoDisableManager.class) {
+                if (sCachedBootCount == -1) {
+                    try {
+                        sCachedBootCount = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        }
+        return sCachedBootCount;
+    }
 
     public static Context getSafeContext(Context context) {
         Context deviceContext = context.createDeviceProtectedStorageContext();
@@ -48,10 +63,13 @@ public class AutoDisableManager {
             synchronized (AutoDisableManager.class) {
                 if (!sPrefsMigrated) {
                     try {
-                        deviceContext.moveSharedPreferencesFrom(context, PREFS_NAME);
+                        if (androidx.core.os.UserManagerCompat.isUserUnlocked(context)) {
+                            deviceContext.moveSharedPreferencesFrom(context, PREFS_NAME);
+                            sPrefsMigrated = true;
+                        }
                     } catch (Exception ignored) {
+                        sPrefsMigrated = true;
                     }
-                    sPrefsMigrated = true;
                 }
             }
         }
@@ -123,8 +141,9 @@ public class AutoDisableManager {
      * Uses the kernel's sticky USB_STATE broadcast first, then BatteryManager fallback.
      */
     public static boolean isUsbConnected(Context context) {
+        Context targetContext = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         try {
-            Intent usbIntent = context.registerReceiver(null, new IntentFilter("android.hardware.usb.action.USB_STATE"));
+            Intent usbIntent = targetContext.registerReceiver(null, new IntentFilter("android.hardware.usb.action.USB_STATE"));
             if (usbIntent != null && usbIntent.getExtras() != null) {
                 return usbIntent.getBooleanExtra("connected", false);
             }
@@ -133,7 +152,7 @@ public class AutoDisableManager {
         }
 
         try {
-            Intent batteryIntent = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            Intent batteryIntent = targetContext.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             if (batteryIntent != null) {
                 int plugged = batteryIntent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1);
                 return plugged == BatteryManager.BATTERY_PLUGGED_USB;
@@ -149,6 +168,7 @@ public class AutoDisableManager {
      * Re-evaluates USB auto-lock immediately after device reboot (since AlarmManager clears all alarms on boot).
      */
     public static synchronized void onBootCompleted(Context context) {
+        sCachedBootCount = -1;
         SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
         updateAutoDisableState(context);
@@ -219,7 +239,7 @@ public class AutoDisableManager {
         if (alarmManager == null) return;
 
         long triggerElapsed = SystemClock.elapsedRealtime() + delayMillis;
-        int bootCount = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+        int bootCount = getCurrentBootCount(context);
 
         // Persist expected trigger time and boot count so UI and reboots can track accurately
         SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
@@ -331,7 +351,7 @@ public class AutoDisableManager {
         if (triggerElapsed <= 0) return -1;
 
         int storedBootCount = prefs.getInt(KEY_BOOT_COUNT, -1);
-        int currentBootCount = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+        int currentBootCount = getCurrentBootCount(context);
         if (storedBootCount != -1 && currentBootCount != -1 && storedBootCount != currentBootCount) {
             // SystemClock was reset across reboot
             prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();

@@ -1,0 +1,233 @@
+package dev.vibecoder.debugport;
+
+import android.app.Activity;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.text.TextUtils;
+import android.view.View;
+
+import androidx.appcompat.app.AlertDialog;
+import androidx.core.text.HtmlCompat;
+
+import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+/**
+ * Handles creation and presentation of bottom sheets and educational Material 3 dialogs.
+ */
+public final class DebugPortDialogHelper {
+
+    public interface DialogActionListener {
+        void onCopyToClipboard(String text, String message);
+        void onShareText(String text, String title);
+        void onExportScriptRequested();
+    }
+
+    private DebugPortDialogHelper() {
+    }
+
+    public static AlertDialog showUntrustedWifiDialog(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+
+        CharSequence msg = HtmlCompat.fromHtml(
+                "Android automatically turned Wireless Debugging back off because this Wi-Fi network has not been authorized yet.<br><br>" +
+                "Open <b>System Wireless Debugging</b> once on this Wi-Fi network and tap <b>Allow</b> (check <i>Always allow on this network</i> for 1-tap Quick Settings toggling).",
+                HtmlCompat.FROM_HTML_MODE_LEGACY
+        );
+
+        return new MaterialAlertDialogBuilder(activity)
+                .setIcon(R.drawable.ic_qs_wireless_adb)
+                .setTitle("Authorize This Wi-Fi Network")
+                .setMessage(msg)
+                .setPositiveButton("Open Settings", (d, w) -> AdbSettingsHelper.openWirelessDebuggingSettings(activity))
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    public static AlertDialog showAutoBlockerHelpDialog(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+
+        CharSequence formattedMessage = HtmlCompat.fromHtml(
+                "<b>What this command does</b><br>" +
+                "Freezes Samsung's Auto Blocker package (com.samsung.android.rampart) for user 0.<br><br>" +
+                "<b>Why you need it</b><br>" +
+                "Samsung Auto Blocker monitors physical USB ports and developer settings, blocking ADB commands, developer tooling, and sideloading. Even if you turn Auto Blocker OFF in Settings, background security policies can still silently prevent ADB from opening properly.<br><br>" +
+                "<b>Knox &amp; safety</b><br>" +
+                "Freezing a package via ADB does not trip Knox or void warranty. The app remains safely installed on the system partition.<br><br>" +
+                "<b>How to revert</b><br>" +
+                "Run from your PC:<br>" +
+                "<tt>" + SamsungBlockerHelper.CMD_ENABLE + "</tt>",
+                HtmlCompat.FROM_HTML_MODE_LEGACY
+        );
+
+        return new MaterialAlertDialogBuilder(activity)
+                .setIcon(R.drawable.ic_help_outline)
+                .setTitle("Why Freeze Auto Blocker?")
+                .setMessage(formattedMessage)
+                .setPositiveButton("Understood", null)
+                .show();
+    }
+
+    public static AlertDialog showPermissionHelpDialog(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+
+        CharSequence formattedMessage = HtmlCompat.fromHtml(
+                "<b>What this command does</b><br>" +
+                "Grants this app permission to modify system-level developer toggles (USB Debugging &amp; Wireless Debugging).<br><br>" +
+                "<b>Why you need it</b><br>" +
+                "Android restricts regular apps from toggling developer settings. Granting this once via PC ADB empowers both Quick Settings tiles to switch USB and Wireless Debugging on and off with 1 tap.<br><br>" +
+                "<b>Safety &amp; revocation</b><br>" +
+                "The permission is only used to toggle ADB states. Uninstalling the app revokes it completely.",
+                HtmlCompat.FROM_HTML_MODE_LEGACY
+        );
+
+        return new MaterialAlertDialogBuilder(activity)
+                .setIcon(R.drawable.ic_help_outline)
+                .setTitle("Why WRITE_SECURE_SETTINGS?")
+                .setMessage(formattedMessage)
+                .setPositiveButton("Understood", null)
+                .show();
+    }
+
+    public static AlertDialog showScriptHelpDialog(Activity activity, boolean samsungBlocker) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+
+        String deviceModel = (Build.MODEL != null && !Build.MODEL.trim().isEmpty())
+                ? TextUtils.htmlEncode(Build.MODEL.trim())
+                : "Your Phone";
+        String scriptName = samsungBlocker ? "setup_debugport.bat" : "grant_permission.bat";
+        String actionsHtml = samsungBlocker
+                ? "1. Disables Samsung Auto Blocker (com.samsung.android.rampart)<br>" +
+                  "2. Grants WRITE_SECURE_SETTINGS to DebugPort<br><br>"
+                : "1. Grants WRITE_SECURE_SETTINGS to DebugPort so both Quick Settings tiles can toggle ADB in 1 tap<br><br>";
+        String safetyHtml = samsungBlocker
+                ? "Uses standard ADB commands with status confirmation and error handling. It does not modify system partitions or trip Knox."
+                : "Uses standard ADB commands with status confirmation and error handling. Uninstalling the app revokes the permission completely.";
+
+        CharSequence formattedMessage = HtmlCompat.fromHtml(
+                "<b>What this script does</b><br>" +
+                "A Windows batch script (<b>" + scriptName + "</b>) that automates your PC setup in a single double-click.<br><br>" +
+                "<b>Actions performed</b><br>" +
+                actionsHtml +
+                "<b>How to use it</b><br>" +
+                "1. Tap the left half of the button to export.<br>" +
+                "2. Connect your phone to your PC via USB cable.<br>" +
+                "3. In Windows Explorer, open:<br>" +
+                "<i>This PC &gt; " + deviceModel + " &gt; Download</i><br>" +
+                "4. Double-click <b>" + scriptName + "</b>.<br><br>" +
+                "<b>Safety</b><br>" +
+                safetyHtml,
+                HtmlCompat.FROM_HTML_MODE_LEGACY
+        );
+
+        return new MaterialAlertDialogBuilder(activity)
+                .setIcon(R.drawable.ic_help_outline)
+                .setTitle("1-Click Setup Script Help")
+                .setMessage(formattedMessage)
+                .setPositiveButton("Understood", null)
+                .show();
+    }
+
+    public static AlertDialog showWirelessAutoLockHelpDialog(Activity activity, DialogActionListener listener) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+
+        CharSequence formattedMessage = HtmlCompat.fromHtml(
+                "<b>How the timer works</b><br>" +
+                "Countdown starts immediately as soon as Wireless Debugging turns on and automatically closes the port once your chosen time limit expires. (Android also disables Wireless Debugging immediately if Wi-Fi disconnects.)<br><br>" +
+                "<b>Resetting via ADB (AI Agents &amp; Scripts)</b><br>" +
+                "AI coding agents or build scripts can reset the countdown back to your configured slider limit mid-work so the session doesn't expire during an active task:<br><br>" +
+                "<tt>" + AdbControlProvider.CMD_ADB_RESET + "</tt><br><br>" +
+                "<b>Check remaining time</b><br>" +
+                "<tt>" + AdbControlProvider.CMD_ADB_STATUS + "</tt><br><br>" +
+                "<b>Security</b><br>" +
+                "Protected at the OS level (<tt>SHELL_UID</tt>) — only an authenticated ADB host can reset the timer, never apps installed on your phone.",
+                HtmlCompat.FROM_HTML_MODE_LEGACY
+        );
+
+        return new MaterialAlertDialogBuilder(activity)
+                .setIcon(R.drawable.ic_help_outline)
+                .setTitle("Session Auto-Lock & ADB Reset")
+                .setMessage(formattedMessage)
+                .setNeutralButton("Copy Command", (d, w) -> {
+                    if (listener != null) {
+                        listener.onCopyToClipboard(AdbControlProvider.CMD_ADB_RESET, "ADB reset command copied");
+                    }
+                })
+                .setNegativeButton("Share", (d, w) -> {
+                    if (listener != null) {
+                        listener.onShareText(AdbControlProvider.CMD_ADB_RESET, "Share ADB Reset Command to PC");
+                    }
+                })
+                .setPositiveButton("Done", null)
+                .show();
+    }
+
+    public static BottomSheetDialog createPermissionBottomSheet(Activity activity,
+                                                                  boolean autoBlockerSupported,
+                                                                  DialogActionListener listener) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+
+        BottomSheetDialog sheet = new BottomSheetDialog(activity);
+        sheet.setContentView(R.layout.bottom_sheet_permission);
+
+        MaterialButton btnOpenDevSettings = sheet.findViewById(R.id.btnOpenDevSettings);
+        View btnSheetCopy = sheet.findViewById(R.id.btnSheetCopy);
+        View btnSheetShare = sheet.findViewById(R.id.btnSheetShare);
+        View btnSheetHelp = sheet.findViewById(R.id.btnSheetHelp);
+        MaterialButton btnSheetExportBat = sheet.findViewById(R.id.btnSheetExportBat);
+
+        if (btnOpenDevSettings != null) {
+            btnOpenDevSettings.setOnClickListener(v -> {
+                openDeveloperOptions(activity);
+                sheet.dismiss();
+            });
+        }
+
+        if (btnSheetCopy != null && listener != null) {
+            btnSheetCopy.setOnClickListener(v ->
+                    listener.onCopyToClipboard(SetupScriptExporter.CMD_GRANT, "Grant command copied"));
+        }
+
+        if (btnSheetShare != null && listener != null) {
+            btnSheetShare.setOnClickListener(v ->
+                    listener.onShareText(SetupScriptExporter.CMD_GRANT, "Share ADB Command to PC"));
+        }
+
+        if (btnSheetHelp != null) {
+            btnSheetHelp.setOnClickListener(v -> showPermissionHelpDialog(activity));
+        }
+
+        if (btnSheetExportBat != null) {
+            btnSheetExportBat.setText(autoBlockerSupported
+                    ? "Export setup_debugport.bat"
+                    : "Export grant_permission.bat");
+            btnSheetExportBat.setOnClickListener(v -> {
+                sheet.dismiss();
+                if (listener != null) {
+                    listener.onExportScriptRequested();
+                }
+            });
+        }
+
+        return sheet;
+    }
+
+    public static void openDeveloperOptions(Activity activity) {
+        if (activity == null) return;
+        try {
+            android.content.Intent intent = new android.content.Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+            intent.putExtra(":settings:fragment_args_key", "enable_adb");
+            Bundle bundle = new Bundle();
+            bundle.putString(":settings:fragment_args_key", "enable_adb");
+            intent.putExtra(":settings:show_fragment_args", bundle);
+            activity.startActivity(intent);
+        } catch (Exception e) {
+            try {
+                activity.startActivity(new android.content.Intent(Settings.ACTION_SETTINGS));
+            } catch (Exception ignored) {
+            }
+        }
+    }
+}

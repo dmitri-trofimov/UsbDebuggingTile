@@ -2,4 +2,64 @@
     <string name="app_name">DebugPort</string>
     <string name="tile_label">USB Debugging</string>
     <string name="wireless_tile_label">Wireless Debugging</string>
+
+    <!-- Hero Titles & Subtitles -->
+    <string name="hero_usb_title">USB Debugging</string>
+    <string name="hero_usb_on">On • Physical port open for ADB</string>
+    <string name="hero_usb_off">Off • Physical port is secure</string>
+    <string name="hero_usb_armed_ready">Tile is armed and ready in Quick Settings</string>
+    <string name="hero_usb_action_required">Action required before QS tile can work</string>
+    <string name="hero_usb_tap_to_enable">Tap switch or QS tile to enable debugging</string>
+    <string name="hero_usb_setup_required">Setup required before enabling QS tile</string>
+
+    <string name="hero_wireless_title">Wireless Debugging</string>
+    <string name="hero_wireless_on">On • Wireless ADB port open on Wi-Fi</string>
+    <string name="hero_wireless_off_ready">Off • Wi-Fi connected and ready</string>
+    <string name="hero_wireless_off_no_wifi">Off • Connect to Wi-Fi to enable</string>
+    <string name="hero_wireless_substrip_active">Auto-disables immediately if Wi-Fi disconnects</string>
+    <string name="hero_wireless_substrip_action">Action required before QS tile can work</string>
+    <string name="hero_wireless_substrip_setup">Setup required before enabling QS tile</string>
+    <string name="hero_wireless_substrip_need_wifi">Wi-Fi network connection required</string>
+    <string name="hero_wireless_substrip_tap_to_enable">Tap switch or QS tile to enable over Wi-Fi</string>
+    <string name="hero_wireless_unsupported">Requires Android 11 or newer</string>
+
+    <!-- Wireless Endpoint -->
+    <string name="wireless_endpoint_waiting_ip">Waiting for Wi-Fi IP...</string>
+    <string name="wireless_endpoint_check_wifi">Check Wi-Fi network connection</string>
+    <string name="wireless_endpoint_resolving_port">%1$s • Resolving port...</string>
+    <string name="wireless_endpoint_discovering_port">Discovering active wireless ADB port</string>
+    <string name="adb_connect_cmd">adb connect %1$s</string>
+
+    <!-- Auto-Disable Countdowns -->
+    <string name="auto_lock_disabled">Auto-lock is disabled</string>
+    <string name="auto_lock_armed_will_activate">Armed • Will activate when USB debugging is enabled</string>
+    <string name="auto_lock_cable_connected">USB cable connected • Port actively in use</string>
+    <string name="auto_lock_unplugged_countdown">Unplugged • Auto-disabling in %1$s</string>
+    <string name="auto_lock_unplugged_disabling">Unplugged • Disabling USB debugging...</string>
+    <string name="auto_lock_armed_waiting_disconnect">Armed • Waiting for disconnect</string>
+
+    <string name="session_auto_lock_disabled">Session auto-lock is disabled</string>
+    <string name="session_auto_lock_armed">Armed • Countdown starts as soon as debugging turns on</string>
+    <string name="session_auto_lock_active_countdown">Active • Auto-disabling in %1$s</string>
+    <string name="session_auto_lock_ended_disabling">Session ended • Disabling Wireless debugging...</string>
+
+    <!-- Status Section -->
+    <string name="status_title_ready">Device Status</string>
+    <string name="status_title_actions">Device Status &amp; Actions</string>
+    <string name="badge_granted">Granted</string>
+    <string name="badge_missing">Missing</string>
+    <string name="badge_active">Active</string>
+    <string name="badge_off_settings">Off in Settings</string>
+    <string name="badge_frozen">Frozen</string>
+    <string name="badge_enable">Enable</string>
+
+    <string name="status_permission_granted">Authorized for USB &amp; Wireless tiles</string>
+    <string name="status_permission_missing">WRITE_SECURE_SETTINGS missing</string>
+    <string name="status_auto_blocker_active">May block developer debugging</string>
+    <string name="status_auto_blocker_off">Safe for ADB debugging (Unfrozen)</string>
+    <string name="status_auto_blocker_frozen">Safe for ADB debugging (Frozen)</string>
+
+    <!-- Export Buttons -->
+    <string name="btn_export_setup_script">Export 1-Click Setup Script (.bat)</string>
+    <string name="btn_export_permission_script">Export Permission Script (.bat)</string>
 </resources>

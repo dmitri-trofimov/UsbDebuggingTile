@@ -240,11 +240,21 @@ public class WirelessEndpointResolver {
         if (next == null) return;
 
         isResolving = true;
+        final Runnable watchdog = () -> {
+            if (expectedSession == sessionId && isResolving) {
+                Log.w(TAG, "mDNS resolveService timed out; recovering queue");
+                isResolving = false;
+                drainResolveQueue(expectedSession);
+            }
+        };
+        mainHandler.postDelayed(watchdog, 4000);
+
         try {
             nsdManager.resolveService(next, new NsdManager.ResolveListener() {
                 @Override
                 public void onResolveFailed(NsdServiceInfo serviceInfo, int errorCode) {
                     mainHandler.post(() -> {
+                        mainHandler.removeCallbacks(watchdog);
                         if (expectedSession != sessionId) return;
                         isResolving = false;
                         String svcName = serviceInfo != null ? serviceInfo.getServiceName() : null;
@@ -269,6 +279,7 @@ public class WirelessEndpointResolver {
                     boolean isOwnDevice = AdbSettingsHelper.isOwnDeviceAddress(appContext, host);
 
                     mainHandler.post(() -> {
+                        mainHandler.removeCallbacks(watchdog);
                         if (expectedSession != sessionId) return;
                         isResolving = false;
                         if (isOwnDevice && port > 0) {
@@ -293,6 +304,7 @@ public class WirelessEndpointResolver {
                 }
             });
         } catch (Exception e) {
+            mainHandler.removeCallbacks(watchdog);
             isResolving = false;
             drainResolveQueue(expectedSession);
         }

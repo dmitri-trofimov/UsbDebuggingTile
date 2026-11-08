@@ -1,23 +1,17 @@
 package dev.vibecoder.debugport;
 
-import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.ComponentName;
-import android.content.ContentResolver;
-import android.content.ContentUris;
-import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
-import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.database.ContentObserver;
-import android.database.Cursor;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
@@ -25,25 +19,22 @@ import android.net.NetworkRequest;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
-import android.provider.MediaStore;
 import android.provider.Settings;
 import android.service.quicksettings.TileService;
-import android.text.TextUtils;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.app.NotificationManagerCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
-import androidx.core.text.HtmlCompat;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -51,132 +42,42 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.widget.NestedScrollView;
 
 import com.google.android.material.bottomsheet.BottomSheetDialog;
-import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.color.MaterialColors;
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.materialswitch.MaterialSwitch;
 import com.google.android.material.shape.ShapeAppearanceModel;
 import com.google.android.material.slider.Slider;
 import com.google.android.material.snackbar.Snackbar;
 
-import java.io.OutputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 public class MainActivity extends AppCompatActivity {
 
-    public static final String CMD_FREEZE = "adb shell pm disable-user --user 0 com.samsung.android.rampart";
-    public static final String CMD_GRANT = "adb shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS";
+    // Backward-compatible constant aliases
+    public static final String CMD_FREEZE = SamsungBlockerHelper.CMD_FREEZE;
+    public static final String CMD_GRANT = SetupScriptExporter.CMD_GRANT;
+    public static final String BAT_GRANT_SCRIPT = SetupScriptExporter.BAT_GRANT_SCRIPT;
+    public static final String BAT_SETUP_SCRIPT = SetupScriptExporter.BAT_SETUP_SCRIPT;
 
-    public static final String BAT_GRANT_SCRIPT =
-            "@echo off\r\n" +
-            "title DebugPort - Grant Permission\r\n" +
-            "echo ============================================================\r\n" +
-            "echo   DebugPort: Grant WRITE_SECURE_SETTINGS Permission\r\n" +
-            "echo ============================================================\r\n" +
-            "echo.\r\n" +
-            "set \"ADB_BIN=adb\"\r\n" +
-            "where adb >nul 2>&1\r\n" +
-            "if %ERRORLEVEL% NEQ 0 (\r\n" +
-            "    if exist \"%LOCALAPPDATA%\\Android\\Sdk\\platform-tools\\adb.exe\" (\r\n" +
-            "        set \"ADB_BIN=%LOCALAPPDATA%\\Android\\Sdk\\platform-tools\\adb.exe\"\r\n" +
-            "    ) else (\r\n" +
-            "        echo [ERROR] adb.exe was not found in PATH or standard Android SDK folder.\r\n" +
-            "        echo Please make sure Android platform-tools is installed or added to PATH.\r\n" +
-            "        echo.\r\n" +
-            "        pause\r\n" +
-            "        exit /b 1\r\n" +
-            "    )\r\n" +
-            ")\r\n" +
-            "echo Using ADB from: %ADB_BIN%\r\n" +
-            "echo.\r\n" +
-            "echo Waiting for physical device via ADB...\r\n" +
-            "\"%ADB_BIN%\" -d wait-for-device\r\n" +
-            "if %ERRORLEVEL% NEQ 0 (\r\n" +
-            "    echo [ERROR] Failed waiting for device via ADB.\r\n" +
-            "    pause\r\n" +
-            "    exit /b 1\r\n" +
-            ")\r\n" +
-            "echo Device detected!\r\n" +
-            "echo.\r\n" +
-            "echo Granting permission to dev.vibecoder.debugport...\r\n" +
-            "\"%ADB_BIN%\" -d shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS\r\n" +
-            "echo.\r\n" +
-            "if %ERRORLEVEL% EQU 0 (\r\n" +
-            "    echo ============================================================\r\n" +
-            "    echo [SUCCESS] Permission granted successfully!\r\n" +
-            "    echo You can now toggle USB and Wireless Debugging from Quick Settings.\r\n" +
-            "    echo ============================================================\r\n" +
-            ") else (\r\n" +
-            "    echo ============================================================\r\n" +
-            "    echo [ERROR] Failed to grant permission.\r\n" +
-            "    echo Please make sure:\r\n" +
-            "    echo   1. USB Debugging is turned ON in Developer Options.\r\n" +
-            "    echo   2. Prompt 'Always allow from this computer' was accepted.\r\n" +
-            "    echo ============================================================\r\n" +
-            ")\r\n" +
-            "echo.\r\n" +
-            "pause\r\n";
+    public static final int AUTO_BLOCKER_NOT_SUPPORTED = SamsungBlockerHelper.AUTO_BLOCKER_NOT_SUPPORTED;
+    public static final int AUTO_BLOCKER_FROZEN = SamsungBlockerHelper.AUTO_BLOCKER_FROZEN;
+    public static final int AUTO_BLOCKER_OFF_SETTINGS = SamsungBlockerHelper.AUTO_BLOCKER_OFF_SETTINGS;
+    public static final int AUTO_BLOCKER_ACTIVE = SamsungBlockerHelper.AUTO_BLOCKER_ACTIVE;
 
-    public static final String BAT_SETUP_SCRIPT =
-            "@echo off\r\n" +
-            "title DebugPort - 1-Click Setup\r\n" +
-            "echo ============================================================\r\n" +
-            "echo              DebugPort - 1-Click PC Setup\r\n" +
-            "echo ============================================================\r\n" +
-            "echo.\r\n" +
-            "set \"ADB_BIN=adb\"\r\n" +
-            "where adb >nul 2>&1\r\n" +
-            "if %ERRORLEVEL% NEQ 0 (\r\n" +
-            "    if exist \"%LOCALAPPDATA%\\Android\\Sdk\\platform-tools\\adb.exe\" (\r\n" +
-            "        set \"ADB_BIN=%LOCALAPPDATA%\\Android\\Sdk\\platform-tools\\adb.exe\"\r\n" +
-            "    ) else (\r\n" +
-            "        echo [ERROR] adb.exe was not found in PATH or standard Android SDK folder.\r\n" +
-            "        echo Please make sure Android platform-tools is installed or added to PATH.\r\n" +
-            "        echo.\r\n" +
-            "        pause\r\n" +
-            "        exit /b 1\r\n" +
-            ")\r\n" +
-            "echo Using ADB from: %ADB_BIN%\r\n" +
-            "echo.\r\n" +
-            "echo Waiting for physical device via ADB...\r\n" +
-            "\"%ADB_BIN%\" -d wait-for-device\r\n" +
-            "if %ERRORLEVEL% NEQ 0 (\r\n" +
-            "    echo [ERROR] Failed waiting for device via ADB.\r\n" +
-            "    pause\r\n" +
-            "    exit /b 1\r\n" +
-            ")\r\n" +
-            "echo Device detected!\r\n" +
-            "echo.\r\n" +
-            "echo [1/2] Checking Samsung Auto Blocker...\r\n" +
-            "\"%ADB_BIN%\" -d shell pm path com.samsung.android.rampart >nul 2>&1\r\n" +
-            "if %ERRORLEVEL% EQU 0 (\r\n" +
-            "    echo Disabling Samsung Auto Blocker...\r\n" +
-            "    \"%ADB_BIN%\" -d shell pm disable-user --user 0 com.samsung.android.rampart\r\n" +
-            ") else (\r\n" +
-            "    echo Samsung Auto Blocker not present on this device - skipping.\r\n" +
-            ")\r\n" +
-            "echo.\r\n" +
-            "echo [2/2] Granting WRITE_SECURE_SETTINGS to DebugPort...\r\n" +
-            "\"%ADB_BIN%\" -d shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS\r\n" +
-            "echo.\r\n" +
-            "if %ERRORLEVEL% EQU 0 (\r\n" +
-            "    echo ============================================================\r\n" +
-            "    echo [SUCCESS] Setup completed successfully!\r\n" +
-            "    echo DebugPort is ready for 1-tap toggling in Quick Settings.\r\n" +
-            "    echo ============================================================\r\n" +
-            ") else (\r\n" +
-            "    echo ============================================================\r\n" +
-            "    echo [ERROR] Setup encountered an issue.\r\n" +
-            "    echo Please ensure USB Debugging is ON and PC is authorized.\r\n" +
-            "    echo ============================================================\r\n" +
-            ")\r\n" +
-            "echo.\r\n" +
-            "pause\r\n";
+    public static boolean isAutoBlockerSupported(Context context) {
+        return SamsungBlockerHelper.isAutoBlockerSupported(context);
+    }
+
+    public static int getAutoBlockerState(Context context) {
+        return SamsungBlockerHelper.getAutoBlockerState(context);
+    }
+
+    public static boolean isAutoBlockerActive(Context context) {
+        return SamsungBlockerHelper.isAutoBlockerActive(context);
+    }
 
     private NestedScrollView nestedScrollView;
 
@@ -290,8 +191,26 @@ public class MainActivity extends AppCompatActivity {
     private static final String STATE_BLOCKER_CMD_EXPANDED = "state_blocker_cmd_expanded";
 
     private final ExecutorService exportExecutor = Executors.newSingleThreadExecutor();
-
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
+
+    private final DebugPortDialogHelper.DialogActionListener dialogActionListener =
+            new DebugPortDialogHelper.DialogActionListener() {
+                @Override
+                public void onCopyToClipboard(String text, String message) {
+                    copyToClipboard(text, message);
+                }
+
+                @Override
+                public void onShareText(String text, String title) {
+                    shareText(text, title);
+                }
+
+                @Override
+                public void onExportScriptRequested() {
+                    triggerExportBatchScript(null);
+                }
+            };
+
     private final Runnable countdownRunnable = new Runnable() {
         @Override
         public void run() {
@@ -521,7 +440,7 @@ public class MainActivity extends AppCompatActivity {
         cardAutoBlockerContainer = findViewById(R.id.cardAutoBlockerContainer);
         if (cardAutoBlockerContainer != null) {
             cardAutoBlockerContainer.setOnClickListener(v -> {
-                if (getAutoBlockerState(this) != AUTO_BLOCKER_ACTIVE) {
+                if (SamsungBlockerHelper.getAutoBlockerState(this) != SamsungBlockerHelper.AUTO_BLOCKER_ACTIVE) {
                     isAutoBlockerCmdExpandedByUser = !isAutoBlockerCmdExpandedByUser;
                     updateUi();
                 }
@@ -627,27 +546,21 @@ public class MainActivity extends AppCompatActivity {
         }
 
         // Setup Action Listeners
-        btnMainCopyFreeze.setOnClickListener(v -> copyToClipboard(CMD_FREEZE, "Freeze command copied"));
-        btnMainShareFreeze.setOnClickListener(v -> shareText(CMD_FREEZE, "Share Freeze Command to PC"));
+        btnMainCopyFreeze.setOnClickListener(v -> copyToClipboard(SamsungBlockerHelper.CMD_FREEZE, "Freeze command copied"));
+        btnMainShareFreeze.setOnClickListener(v -> shareText(SamsungBlockerHelper.CMD_FREEZE, "Share Freeze Command to PC"));
         if (btnMainHelpFreeze != null) {
             btnMainHelpFreeze.setOnClickListener(v -> showAutoBlockerHelpDialog());
         }
 
-        btnMainCopyGrant.setOnClickListener(v -> copyToClipboard(CMD_GRANT, "Grant command copied"));
-        btnMainShareGrant.setOnClickListener(v -> shareText(CMD_GRANT, "Share Grant Command to PC"));
+        btnMainCopyGrant.setOnClickListener(v -> copyToClipboard(SetupScriptExporter.CMD_GRANT, "Grant command copied"));
+        btnMainShareGrant.setOnClickListener(v -> shareText(SetupScriptExporter.CMD_GRANT, "Share Grant Command to PC"));
         if (btnMainHelpGrant != null) {
             btnMainHelpGrant.setOnClickListener(v -> showPermissionHelpDialog());
         }
 
         View btnMainExportScript = findViewById(R.id.btnMainExportScript);
         if (btnMainExportScript != null) {
-            btnMainExportScript.setOnClickListener(v -> {
-                if (isAutoBlockerSupported(this)) {
-                    exportBatchFile("setup_debugport.bat", BAT_SETUP_SCRIPT, v);
-                } else {
-                    exportBatchFile("grant_permission.bat", BAT_GRANT_SCRIPT, v);
-                }
-            });
+            btnMainExportScript.setOnClickListener(this::triggerExportBatchScript);
         }
 
         View btnMainExportScriptHelp = findViewById(R.id.btnMainExportScriptHelp);
@@ -693,6 +606,13 @@ public class MainActivity extends AppCompatActivity {
         };
 
         handleIncomingIntent(getIntent());
+    }
+
+    private void triggerExportBatchScript(@Nullable View anchorView) {
+        boolean blockerSupported = SamsungBlockerHelper.isAutoBlockerSupported(this);
+        String fileName = blockerSupported ? "setup_debugport.bat" : "grant_permission.bat";
+        String content = blockerSupported ? SetupScriptExporter.BAT_SETUP_SCRIPT : SetupScriptExporter.BAT_GRANT_SCRIPT;
+        SetupScriptExporter.exportBatchFile(this, exportExecutor, mainHandler, fileName, content, anchorView);
     }
 
     @Override
@@ -768,7 +688,7 @@ public class MainActivity extends AppCompatActivity {
             );
         }
         getContentResolver().registerContentObserver(
-                Settings.Secure.getUriFor("rampart_main_switch_enabled"),
+                Settings.Secure.getUriFor(SamsungBlockerHelper.SETTING_RAMPART_MAIN_SWITCH),
                 false,
                 autoBlockerObserver
         );
@@ -915,7 +835,7 @@ public class MainActivity extends AppCompatActivity {
                 colorSurfaceContainerHighest, colorOutlineVariant, colorOutline);
     }
 
-    private void applySwitchAccent(@androidx.annotation.Nullable MaterialSwitch sw,
+    private void applySwitchAccent(@Nullable MaterialSwitch sw,
                                    int accent, int onAccent,
                                    int surfaceHighest, int outlineVariant, int outline) {
         if (sw == null) return;
@@ -928,7 +848,7 @@ public class MainActivity extends AppCompatActivity {
         sw.setThumbTintList(new ColorStateList(switchStates, new int[]{onAccent, outline}));
     }
 
-    private void applySliderAccent(@androidx.annotation.Nullable Slider slider,
+    private void applySliderAccent(@Nullable Slider slider,
                                    int accent, int onAccent, int accentContainer) {
         if (slider == null) return;
         slider.setThumbTintList(ColorStateList.valueOf(accent));
@@ -1015,20 +935,7 @@ public class MainActivity extends AppCompatActivity {
         if (untrustedWifiDialog != null && untrustedWifiDialog.isShowing()) {
             return;
         }
-
-        CharSequence msg = HtmlCompat.fromHtml(
-                "Android automatically turned Wireless Debugging back off because this Wi-Fi network has not been authorized yet.<br><br>" +
-                "Open <b>System Wireless Debugging</b> once on this Wi-Fi network and tap <b>Allow</b> (check <i>Always allow on this network</i> for 1-tap Quick Settings toggling).",
-                HtmlCompat.FROM_HTML_MODE_LEGACY
-        );
-
-        untrustedWifiDialog = new MaterialAlertDialogBuilder(this)
-                .setIcon(R.drawable.ic_qs_wireless_adb)
-                .setTitle("Authorize This Wi-Fi Network")
-                .setMessage(msg)
-                .setPositiveButton("Open Settings", (d, w) -> AdbSettingsHelper.openWirelessDebuggingSettings(this))
-                .setNegativeButton("Cancel", null)
-                .show();
+        untrustedWifiDialog = DebugPortDialogHelper.showUntrustedWifiDialog(this);
     }
 
     private void requestNotificationPermissionIfNeeded() {
@@ -1051,66 +958,13 @@ public class MainActivity extends AppCompatActivity {
         if (permissionBottomSheet != null && permissionBottomSheet.isShowing()) {
             return;
         }
-
-        permissionBottomSheet = new BottomSheetDialog(this);
-        permissionBottomSheet.setContentView(R.layout.bottom_sheet_permission);
-
-        MaterialButton btnOpenDevSettings = permissionBottomSheet.findViewById(R.id.btnOpenDevSettings);
-        View btnSheetCopy = permissionBottomSheet.findViewById(R.id.btnSheetCopy);
-        View btnSheetShare = permissionBottomSheet.findViewById(R.id.btnSheetShare);
-        View btnSheetHelp = permissionBottomSheet.findViewById(R.id.btnSheetHelp);
-        MaterialButton btnSheetExportBat = permissionBottomSheet.findViewById(R.id.btnSheetExportBat);
-
-        if (btnOpenDevSettings != null) {
-            btnOpenDevSettings.setOnClickListener(v -> {
-                openDeveloperOptions();
-                permissionBottomSheet.dismiss();
-            });
-        }
-
-        if (btnSheetCopy != null) {
-            btnSheetCopy.setOnClickListener(v -> copyToClipboard(CMD_GRANT, "Grant command copied"));
-        }
-
-        if (btnSheetShare != null) {
-            btnSheetShare.setOnClickListener(v -> shareText(CMD_GRANT, "Share ADB Command to PC"));
-        }
-
-        if (btnSheetHelp != null) {
-            btnSheetHelp.setOnClickListener(v -> showPermissionHelpDialog());
-        }
-
-        if (btnSheetExportBat != null) {
-            boolean autoBlockerSupported = isAutoBlockerSupported(this);
-            btnSheetExportBat.setText(autoBlockerSupported
-                    ? "Export setup_debugport.bat"
-                    : "Export grant_permission.bat");
-            btnSheetExportBat.setOnClickListener(v -> {
-                permissionBottomSheet.dismiss();
-                if (autoBlockerSupported) {
-                    exportBatchFile("setup_debugport.bat", BAT_SETUP_SCRIPT, null);
-                } else {
-                    exportBatchFile("grant_permission.bat", BAT_GRANT_SCRIPT, null);
-                }
-            });
-        }
-
-        permissionBottomSheet.show();
-    }
-
-    private void openDeveloperOptions() {
-        try {
-            Intent intent = new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
-            intent.putExtra(":settings:fragment_args_key", "enable_adb");
-            Bundle bundle = new Bundle();
-            bundle.putString(":settings:fragment_args_key", "enable_adb");
-            intent.putExtra(":settings:show_fragment_args", bundle);
-            startActivity(intent);
-        } catch (Exception e) {
-            try {
-                startActivity(new Intent(Settings.ACTION_SETTINGS));
-            } catch (Exception ignored) {
-            }
+        permissionBottomSheet = DebugPortDialogHelper.createPermissionBottomSheet(
+                this,
+                SamsungBlockerHelper.isAutoBlockerSupported(this),
+                dialogActionListener
+        );
+        if (permissionBottomSheet != null) {
+            permissionBottomSheet.show();
         }
     }
 
@@ -1120,9 +974,9 @@ public class MainActivity extends AppCompatActivity {
         boolean isWirelessAdbOn = AdbSettingsHelper.isWirelessAdbEnabled(this);
         boolean isWifiConnected = AdbSettingsHelper.isWifiConnected(this);
         boolean hasPermission = AdbSettingsHelper.hasSecureSettingsPermission(this);
-        int blockerState = getAutoBlockerState(this);
-        boolean autoBlockerSupported = (blockerState != AUTO_BLOCKER_NOT_SUPPORTED);
-        boolean isAutoBlockerOn = (blockerState == AUTO_BLOCKER_ACTIVE);
+        int blockerState = SamsungBlockerHelper.getAutoBlockerState(this);
+        boolean autoBlockerSupported = (blockerState != SamsungBlockerHelper.AUTO_BLOCKER_NOT_SUPPORTED);
+        boolean isAutoBlockerOn = (blockerState == SamsungBlockerHelper.AUTO_BLOCKER_ACTIVE);
         boolean isUsbAutoLock = AutoDisableManager.isAutoDisableEnabled(this);
         boolean isWifiAutoLock = WirelessAutoDisableManager.isAutoDisableEnabled(this);
         boolean notificationsEnabled = NotificationManagerCompat.from(this).areNotificationsEnabled();
@@ -1139,7 +993,7 @@ public class MainActivity extends AppCompatActivity {
         int colorSecondaryContainer = MaterialColors.getColor(this, com.google.android.material.R.attr.colorSecondaryContainer, 0);
         int colorOnSecondaryContainer = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnSecondaryContainer, 0);
 
-        // Semantic Transport Palettes (Option D: USB-3.0 Cobalt Blue + RF Spectrum Violet)
+        // Semantic Transport Palettes
         int usbAccent = ContextCompat.getColor(this, R.color.usb_accent);
         int onUsbAccent = ContextCompat.getColor(this, R.color.on_usb_accent);
         int usbAccentContainer = ContextCompat.getColor(this, R.color.usb_accent_container);
@@ -1162,7 +1016,7 @@ public class MainActivity extends AppCompatActivity {
         int colorErrorContainer = MaterialColors.getColor(this, com.google.android.material.R.attr.colorErrorContainer, 0);
         int colorOnErrorContainer = MaterialColors.getColor(this, com.google.android.material.R.attr.colorOnErrorContainer, 0);
 
-        // 1. USB Hero Card State (USB-3.0 Cobalt Blue Accent)
+        // 1. USB Hero Card State
         if (switchHeroAdb != null) {
             switchHeroAdb.setChecked(isUsbAdbOn);
         }
@@ -1171,8 +1025,8 @@ public class MainActivity extends AppCompatActivity {
             cardHero.setCardBackgroundColor(usbAccentContainer);
             textHeroTitle.setTextColor(onUsbAccentContainer);
             textHeroSubtitle.setTextColor(onUsbAccentContainer);
-            textHeroTitle.setText("USB Debugging");
-            textHeroSubtitle.setText("On • Physical port open for ADB");
+            textHeroTitle.setText(R.string.hero_usb_title);
+            textHeroSubtitle.setText(R.string.hero_usb_on);
 
             cardIconSquircle.setCardBackgroundColor(usbAccent);
             iconHeroAdb.setColorFilter(onUsbAccent);
@@ -1182,12 +1036,12 @@ public class MainActivity extends AppCompatActivity {
                 if (allSystemsReady) {
                     iconHeroSubstrip.setImageResource(R.drawable.ic_check_circle);
                     iconHeroSubstrip.setColorFilter(onUsbAccentContainer);
-                    textHeroSubstrip.setText("Tile is armed and ready in Quick Settings");
+                    textHeroSubstrip.setText(R.string.hero_usb_armed_ready);
                     textHeroSubstrip.setTextColor(onUsbAccentContainer);
                 } else {
                     iconHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
                     iconHeroSubstrip.setColorFilter(onUsbAccentContainer);
-                    textHeroSubstrip.setText("Action required before QS tile can work");
+                    textHeroSubstrip.setText(R.string.hero_usb_action_required);
                     textHeroSubstrip.setTextColor(onUsbAccentContainer);
                 }
             }
@@ -1195,8 +1049,8 @@ public class MainActivity extends AppCompatActivity {
             cardHero.setCardBackgroundColor(colorSurfaceContainerHigh);
             textHeroTitle.setTextColor(colorOnSurface);
             textHeroSubtitle.setTextColor(colorOnSurfaceVariant);
-            textHeroTitle.setText("USB Debugging");
-            textHeroSubtitle.setText("Off • Physical port is secure");
+            textHeroTitle.setText(R.string.hero_usb_title);
+            textHeroSubtitle.setText(R.string.hero_usb_off);
 
             cardIconSquircle.setCardBackgroundColor(colorSurfaceContainerHighest);
             iconHeroAdb.setColorFilter(colorOnSurfaceVariant);
@@ -1206,31 +1060,31 @@ public class MainActivity extends AppCompatActivity {
                 if (allSystemsReady) {
                     iconHeroSubstrip.setImageResource(R.drawable.ic_check_circle);
                     iconHeroSubstrip.setColorFilter(colorSecondary);
-                    textHeroSubstrip.setText("Tap switch or QS tile to enable debugging");
+                    textHeroSubstrip.setText(R.string.hero_usb_tap_to_enable);
                     textHeroSubstrip.setTextColor(colorOnSurfaceVariant);
                 } else {
                     iconHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
                     iconHeroSubstrip.setColorFilter(colorError);
-                    textHeroSubstrip.setText("Setup required before enabling QS tile");
+                    textHeroSubstrip.setText(R.string.hero_usb_setup_required);
                     textHeroSubstrip.setTextColor(colorOnSurfaceVariant);
                 }
             }
         }
 
-        // 2. Wireless Hero Card & Endpoint Segment State (RF Spectrum Violet Accent)
+        // 2. Wireless Hero Card & Endpoint Segment State
         updateWirelessSectionUi(isWirelessSupported, isWirelessAdbOn, isWifiConnected, allSystemsReady,
                 wirelessAccent, onWirelessAccent, wirelessAccentContainer, onWirelessAccentContainer,
                 colorSecondary, colorSurfaceContainerHigh, colorSurfaceContainerHighest,
-                colorOnSurface, colorOnSurfaceVariant, colorError, colorOnErrorContainer);
+                colorOnSurface, colorOnSurfaceVariant, colorError);
 
         // 3. Permission Status Item
         if (hasPermission) {
             iconPermission.setImageResource(R.drawable.ic_check_circle);
             iconPermission.setColorFilter(colorPrimary);
-            textPermissionStatus.setText("Authorized for USB & Wireless tiles");
+            textPermissionStatus.setText(R.string.status_permission_granted);
             badgePermission.setCardBackgroundColor(colorPrimaryContainer);
             textBadgePermission.setTextColor(colorOnPrimaryContainer);
-            textBadgePermission.setText("Granted");
+            textBadgePermission.setText(R.string.badge_granted);
             if (cardPermissionContainer != null) {
                 cardPermissionContainer.setClickable(true);
                 cardPermissionContainer.setFocusable(true);
@@ -1242,10 +1096,10 @@ public class MainActivity extends AppCompatActivity {
             isPermissionCmdExpandedByUser = false;
             iconPermission.setImageResource(R.drawable.ic_error_outline);
             iconPermission.setColorFilter(colorError);
-            textPermissionStatus.setText("WRITE_SECURE_SETTINGS missing");
+            textPermissionStatus.setText(R.string.status_permission_missing);
             badgePermission.setCardBackgroundColor(colorErrorContainer);
             textBadgePermission.setTextColor(colorOnErrorContainer);
-            textBadgePermission.setText("Missing");
+            textBadgePermission.setText(R.string.badge_missing);
             if (cardPermissionContainer != null) {
                 cardPermissionContainer.setClickable(false);
                 cardPermissionContainer.setFocusable(false);
@@ -1274,8 +1128,8 @@ public class MainActivity extends AppCompatActivity {
 
         if (textExportScriptLabel != null) {
             textExportScriptLabel.setText(autoBlockerSupported
-                    ? "Export 1-Click Setup Script (.bat)"
-                    : "Export Permission Script (.bat)");
+                    ? R.string.btn_export_setup_script
+                    : R.string.btn_export_permission_script);
         }
 
         if (!autoBlockerSupported) {
@@ -1298,14 +1152,14 @@ public class MainActivity extends AppCompatActivity {
                     cardAutoBlockerContainer.setLayoutParams(lp);
                 }
             }
-            if (blockerState == AUTO_BLOCKER_ACTIVE) {
+            if (blockerState == SamsungBlockerHelper.AUTO_BLOCKER_ACTIVE) {
                 isAutoBlockerCmdExpandedByUser = false;
                 iconAutoBlocker.setImageResource(R.drawable.ic_error_outline);
                 iconAutoBlocker.setColorFilter(colorError);
-                textAutoBlockerStatus.setText("May block developer debugging");
+                textAutoBlockerStatus.setText(R.string.status_auto_blocker_active);
                 badgeAutoBlocker.setCardBackgroundColor(colorErrorContainer);
                 textBadgeAutoBlocker.setTextColor(colorOnErrorContainer);
-                textBadgeAutoBlocker.setText("Active");
+                textBadgeAutoBlocker.setText(R.string.badge_active);
                 if (cardAutoBlockerContainer != null) {
                     cardAutoBlockerContainer.setClickable(false);
                     cardAutoBlockerContainer.setFocusable(false);
@@ -1313,13 +1167,13 @@ public class MainActivity extends AppCompatActivity {
                 if (layoutAutoBlockerCommand != null) {
                     layoutAutoBlockerCommand.setVisibility(View.VISIBLE);
                 }
-            } else if (blockerState == AUTO_BLOCKER_OFF_SETTINGS) {
+            } else if (blockerState == SamsungBlockerHelper.AUTO_BLOCKER_OFF_SETTINGS) {
                 iconAutoBlocker.setImageResource(R.drawable.ic_check_circle);
                 iconAutoBlocker.setColorFilter(colorSecondary);
-                textAutoBlockerStatus.setText("Safe for ADB debugging (Unfrozen)");
+                textAutoBlockerStatus.setText(R.string.status_auto_blocker_off);
                 badgeAutoBlocker.setCardBackgroundColor(colorSecondaryContainer);
                 textBadgeAutoBlocker.setTextColor(colorOnSecondaryContainer);
-                textBadgeAutoBlocker.setText("Off in Settings");
+                textBadgeAutoBlocker.setText(R.string.badge_off_settings);
                 if (cardAutoBlockerContainer != null) {
                     cardAutoBlockerContainer.setClickable(true);
                     cardAutoBlockerContainer.setFocusable(true);
@@ -1330,10 +1184,10 @@ public class MainActivity extends AppCompatActivity {
             } else {
                 iconAutoBlocker.setImageResource(R.drawable.ic_check_circle);
                 iconAutoBlocker.setColorFilter(colorPrimary);
-                textAutoBlockerStatus.setText("Safe for ADB debugging (Frozen)");
+                textAutoBlockerStatus.setText(R.string.status_auto_blocker_frozen);
                 badgeAutoBlocker.setCardBackgroundColor(colorPrimaryContainer);
                 textBadgeAutoBlocker.setTextColor(colorOnPrimaryContainer);
-                textBadgeAutoBlocker.setText("Frozen");
+                textBadgeAutoBlocker.setText(R.string.badge_frozen);
                 if (cardAutoBlockerContainer != null) {
                     cardAutoBlockerContainer.setClickable(true);
                     cardAutoBlockerContainer.setFocusable(true);
@@ -1356,7 +1210,7 @@ public class MainActivity extends AppCompatActivity {
                 iconNotification.setColorFilter(colorError);
                 badgeNotification.setCardBackgroundColor(colorErrorContainer);
                 textBadgeNotification.setTextColor(colorOnErrorContainer);
-                textBadgeNotification.setText("Enable");
+                textBadgeNotification.setText(R.string.badge_enable);
             } else {
                 cardNotificationContainer.setVisibility(View.GONE);
             }
@@ -1366,14 +1220,14 @@ public class MainActivity extends AppCompatActivity {
         if (allSystemsReady) {
             if (badgeAllReady != null) badgeAllReady.setVisibility(View.VISIBLE);
             if (layoutExportScriptSection != null) layoutExportScriptSection.setVisibility(View.GONE);
-            if (textSectionStatus != null) textSectionStatus.setText("Device Status");
+            if (textSectionStatus != null) textSectionStatus.setText(R.string.status_title_ready);
         } else {
             if (badgeAllReady != null) badgeAllReady.setVisibility(View.GONE);
             if (layoutExportScriptSection != null) layoutExportScriptSection.setVisibility(hasPermission ? View.GONE : View.VISIBLE);
-            if (textSectionStatus != null) textSectionStatus.setText("Device Status & Actions");
+            if (textSectionStatus != null) textSectionStatus.setText(R.string.status_title_actions);
         }
 
-        // 6. Calm Auto-Lock UIs (Muted Secondary at rest; Semantic Blue / Violet when port is ON)
+        // 6. Calm Auto-Lock UIs
         int usbSubAccent = isUsbAdbOn ? usbAccent : colorSecondary;
         int usbSubOnAccent = isUsbAdbOn ? onUsbAccent : colorOnSecondary;
         int usbSubContainer = isUsbAdbOn ? usbAccentContainer : colorSecondaryContainer;
@@ -1398,7 +1252,7 @@ public class MainActivity extends AppCompatActivity {
                                          int colorSecondary,
                                          int colorSurfaceContainerHigh, int colorSurfaceContainerHighest,
                                          int colorOnSurface, int colorOnSurfaceVariant,
-                                         int colorError, int colorOnErrorContainer) {
+                                         int colorError) {
         if (cardWirelessHero == null) return;
 
         if (!isSupported) {
@@ -1408,7 +1262,7 @@ public class MainActivity extends AppCompatActivity {
             cardWirelessHero.setCardBackgroundColor(colorSurfaceContainerHigh);
             textWirelessHeroTitle.setTextColor(colorOnSurfaceVariant);
             textWirelessHeroSubtitle.setTextColor(colorOnSurfaceVariant);
-            textWirelessHeroSubtitle.setText("Requires Android 11 or newer");
+            textWirelessHeroSubtitle.setText(R.string.hero_wireless_unsupported);
             if (switchWirelessHeroAdb != null) {
                 switchWirelessHeroAdb.setChecked(false);
                 switchWirelessHeroAdb.setEnabled(false);
@@ -1427,7 +1281,7 @@ public class MainActivity extends AppCompatActivity {
             cardWirelessHero.setCardBackgroundColor(wirelessAccentContainer);
             textWirelessHeroTitle.setTextColor(onWirelessAccentContainer);
             textWirelessHeroSubtitle.setTextColor(onWirelessAccentContainer);
-            textWirelessHeroSubtitle.setText("On • Wireless ADB port open on Wi-Fi");
+            textWirelessHeroSubtitle.setText(R.string.hero_wireless_on);
 
             cardWirelessIconSquircle.setCardBackgroundColor(wirelessAccent);
             iconWirelessHeroAdb.setColorFilter(onWirelessAccent);
@@ -1437,12 +1291,12 @@ public class MainActivity extends AppCompatActivity {
                 if (allSystemsReady) {
                     iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_check_circle);
                     iconWirelessHeroSubstrip.setColorFilter(onWirelessAccentContainer);
-                    textWirelessHeroSubstrip.setText("Auto-disables immediately if Wi-Fi disconnects");
+                    textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_active);
                     textWirelessHeroSubstrip.setTextColor(onWirelessAccentContainer);
                 } else {
                     iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
                     iconWirelessHeroSubstrip.setColorFilter(onWirelessAccentContainer);
-                    textWirelessHeroSubstrip.setText("Action required before QS tile can work");
+                    textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_action);
                     textWirelessHeroSubstrip.setTextColor(onWirelessAccentContainer);
                 }
             }
@@ -1456,8 +1310,8 @@ public class MainActivity extends AppCompatActivity {
             textWirelessHeroTitle.setTextColor(colorOnSurface);
             textWirelessHeroSubtitle.setTextColor(colorOnSurfaceVariant);
             textWirelessHeroSubtitle.setText(isWifiConnected
-                    ? "Off • Wi-Fi connected and ready"
-                    : "Off • Connect to Wi-Fi to enable");
+                    ? getString(R.string.hero_wireless_off_ready)
+                    : getString(R.string.hero_wireless_off_no_wifi));
 
             cardWirelessIconSquircle.setCardBackgroundColor(colorSurfaceContainerHighest);
             iconWirelessHeroAdb.setColorFilter(colorOnSurfaceVariant);
@@ -1467,17 +1321,17 @@ public class MainActivity extends AppCompatActivity {
                 if (!allSystemsReady) {
                     iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
                     iconWirelessHeroSubstrip.setColorFilter(colorError);
-                    textWirelessHeroSubstrip.setText("Setup required before enabling QS tile");
+                    textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_setup);
                     textWirelessHeroSubstrip.setTextColor(colorOnSurfaceVariant);
                 } else if (!isWifiConnected) {
                     iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
                     iconWirelessHeroSubstrip.setColorFilter(colorOnSurfaceVariant);
-                    textWirelessHeroSubstrip.setText("Wi-Fi network connection required");
+                    textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_need_wifi);
                     textWirelessHeroSubstrip.setTextColor(colorOnSurfaceVariant);
                 } else {
                     iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_check_circle);
                     iconWirelessHeroSubstrip.setColorFilter(colorSecondary);
-                    textWirelessHeroSubstrip.setText("Tap switch or QS tile to enable over Wi-Fi");
+                    textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_tap_to_enable);
                     textWirelessHeroSubstrip.setTextColor(colorOnSurfaceVariant);
                 }
             }
@@ -1493,18 +1347,18 @@ public class MainActivity extends AppCompatActivity {
 
         String ip = currentWifiIp != null ? currentWifiIp : AdbSettingsHelper.getWifiIpv4Address(this);
         if (ip == null) {
-            textWirelessEndpoint.setText("Waiting for Wi-Fi IP...");
-            textWirelessEndpointSub.setText("Check Wi-Fi network connection");
+            textWirelessEndpoint.setText(R.string.wireless_endpoint_waiting_ip);
+            textWirelessEndpointSub.setText(R.string.wireless_endpoint_check_wifi);
             return;
         }
 
         if (currentWifiPort > 0) {
             String endpoint = ip + ":" + currentWifiPort;
             textWirelessEndpoint.setText(endpoint);
-            textWirelessEndpointSub.setText("adb connect " + endpoint);
+            textWirelessEndpointSub.setText(getString(R.string.adb_connect_cmd, endpoint));
         } else {
-            textWirelessEndpoint.setText(ip + " • Resolving port...");
-            textWirelessEndpointSub.setText("Discovering active wireless ADB port");
+            textWirelessEndpoint.setText(getString(R.string.wireless_endpoint_resolving_port, ip));
+            textWirelessEndpointSub.setText(R.string.wireless_endpoint_discovering_port);
         }
     }
 
@@ -1616,36 +1470,36 @@ public class MainActivity extends AppCompatActivity {
         int colorError = MaterialColors.getColor(this, com.google.android.material.R.attr.colorError, 0);
 
         if (!isAutoDisableOn) {
-            textAutoDisableStatus.setText("Auto-lock is disabled");
+            textAutoDisableStatus.setText(R.string.auto_lock_disabled);
             textAutoDisableStatus.setTextColor(colorOnSurfaceVariant);
             return;
         }
 
         boolean isAdbOn = AdbSettingsHelper.isUsbAdbEnabled(this);
         if (!isAdbOn) {
-            textAutoDisableStatus.setText("Armed • Will activate when USB debugging is enabled");
+            textAutoDisableStatus.setText(R.string.auto_lock_armed_will_activate);
             textAutoDisableStatus.setTextColor(colorOnSurfaceVariant);
             return;
         }
 
         boolean isUsbConnected = AutoDisableManager.isUsbConnected(this);
         if (isUsbConnected) {
-            textAutoDisableStatus.setText("USB cable connected • Port actively in use");
+            textAutoDisableStatus.setText(R.string.auto_lock_cable_connected);
             textAutoDisableStatus.setTextColor(usbAccent);
             return;
         }
 
         int remainingSeconds = AutoDisableManager.getRemainingSeconds(this);
         if (remainingSeconds > 0) {
-            textAutoDisableStatus.setText("Unplugged • Auto-disabling in " + formatRemainingTime(remainingSeconds));
+            textAutoDisableStatus.setText(getString(R.string.auto_lock_unplugged_countdown, formatRemainingTime(remainingSeconds)));
             textAutoDisableStatus.setTextColor(colorError);
         } else if (remainingSeconds == 0) {
-            textAutoDisableStatus.setText("Unplugged • Disabling USB debugging...");
+            textAutoDisableStatus.setText(R.string.auto_lock_unplugged_disabling);
             textAutoDisableStatus.setTextColor(colorError);
             AutoDisableManager.executeAutoDisable(this);
             updateUi();
         } else {
-            textAutoDisableStatus.setText("Armed • Waiting for disconnect");
+            textAutoDisableStatus.setText(R.string.auto_lock_armed_waiting_disconnect);
             textAutoDisableStatus.setTextColor(colorOnSurfaceVariant);
         }
     }
@@ -1659,24 +1513,24 @@ public class MainActivity extends AppCompatActivity {
         int colorError = MaterialColors.getColor(this, com.google.android.material.R.attr.colorError, 0);
 
         if (!isAutoDisableOn) {
-            textWirelessAutoDisableStatus.setText("Session auto-lock is disabled");
+            textWirelessAutoDisableStatus.setText(R.string.session_auto_lock_disabled);
             textWirelessAutoDisableStatus.setTextColor(colorOnSurfaceVariant);
             return;
         }
 
         boolean isWirelessOn = AdbSettingsHelper.isWirelessAdbEnabled(this);
         if (!isWirelessOn) {
-            textWirelessAutoDisableStatus.setText("Armed • Countdown starts as soon as debugging turns on");
+            textWirelessAutoDisableStatus.setText(R.string.session_auto_lock_armed);
             textWirelessAutoDisableStatus.setTextColor(colorOnSurfaceVariant);
             return;
         }
 
         int remainingSeconds = WirelessAutoDisableManager.getRemainingSeconds(this);
         if (remainingSeconds > 0) {
-            textWirelessAutoDisableStatus.setText("Active • Auto-disabling in " + formatRemainingTime(remainingSeconds));
+            textWirelessAutoDisableStatus.setText(getString(R.string.session_auto_lock_active_countdown, formatRemainingTime(remainingSeconds)));
             textWirelessAutoDisableStatus.setTextColor(remainingSeconds <= 60 ? colorError : wirelessAccent);
         } else if (remainingSeconds == 0) {
-            textWirelessAutoDisableStatus.setText("Session ended • Disabling Wireless debugging...");
+            textWirelessAutoDisableStatus.setText(R.string.session_auto_lock_ended_disabling);
             textWirelessAutoDisableStatus.setTextColor(colorError);
             WirelessAutoDisableManager.executeAutoDisable(this);
             updateUi();
@@ -1692,50 +1546,6 @@ public class MainActivity extends AppCompatActivity {
         return hours > 0
                 ? String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
                 : String.format(Locale.US, "%d:%02d", minutes, seconds);
-    }
-
-    public static final int AUTO_BLOCKER_NOT_SUPPORTED = 0;
-    public static final int AUTO_BLOCKER_FROZEN = 1;
-    public static final int AUTO_BLOCKER_OFF_SETTINGS = 2;
-    public static final int AUTO_BLOCKER_ACTIVE = 3;
-
-    public static boolean isAutoBlockerSupported(Context context) {
-        return getAutoBlockerState(context) != AUTO_BLOCKER_NOT_SUPPORTED;
-    }
-
-    public static int getAutoBlockerState(Context context) {
-        try {
-            PackageManager pm = context.getPackageManager();
-            ApplicationInfo appInfo = pm.getApplicationInfo("com.samsung.android.rampart", 0);
-            int enabledSetting = pm.getApplicationEnabledSetting("com.samsung.android.rampart");
-            if (enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-                    || enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER
-                    || !appInfo.enabled) {
-                return AUTO_BLOCKER_FROZEN;
-            }
-        } catch (PackageManager.NameNotFoundException ignored) {
-            return AUTO_BLOCKER_NOT_SUPPORTED;
-        }
-
-        try {
-            int switchState = Settings.Secure.getInt(
-                    context.getContentResolver(),
-                    "rampart_main_switch_enabled",
-                    -1
-            );
-            if (switchState == 0) {
-                return AUTO_BLOCKER_OFF_SETTINGS;
-            } else if (switchState == 1) {
-                return AUTO_BLOCKER_ACTIVE;
-            }
-        } catch (Exception ignored) {
-        }
-
-        return AUTO_BLOCKER_ACTIVE;
-    }
-
-    public static boolean isAutoBlockerActive(Context context) {
-        return getAutoBlockerState(context) == AUTO_BLOCKER_ACTIVE;
     }
 
     private void copyToClipboard(String text, String confirmationMessage) {
@@ -1763,210 +1573,30 @@ public class MainActivity extends AppCompatActivity {
         Snackbar.make(findViewById(R.id.coordinatorLayout), message, Snackbar.LENGTH_SHORT).show();
     }
 
-    private void exportBatchFile(String fileName, String content, View anchorView) {
-        View targetView = anchorView != null ? anchorView : findViewById(R.id.coordinatorLayout);
-        showSnackbar("Exporting " + fileName + "...");
-
-        exportExecutor.execute(() -> {
-            boolean success = false;
-            String errorMsg = null;
-            try {
-                ContentResolver resolver = getContentResolver();
-                Uri queryUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-                String selection = MediaStore.MediaColumns.DISPLAY_NAME + " = ?";
-                String[] selectionArgs = new String[]{fileName};
-
-                Uri targetUri = null;
-                try (Cursor cursor = resolver.query(queryUri, new String[]{MediaStore.MediaColumns._ID}, selection, selectionArgs, null)) {
-                    if (cursor != null && cursor.moveToFirst()) {
-                        long id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID));
-                        targetUri = ContentUris.withAppendedId(queryUri, id);
-                    }
-                } catch (Exception ignored) {
-                }
-
-                if (targetUri != null) {
-                    try {
-                        try (OutputStream os = resolver.openOutputStream(targetUri, "rwt")) {
-                            if (os != null) {
-                                os.write(content.getBytes(StandardCharsets.UTF_8));
-                                os.flush();
-                                success = true;
-                            }
-                        }
-                    } catch (Exception overwriteFailed) {
-                        targetUri = null;
-                    }
-                }
-
-                if (!success) {
-                    try {
-                        resolver.delete(queryUri, selection, selectionArgs);
-                    } catch (Exception ignored) {
-                    }
-
-                    ContentValues values = new ContentValues();
-                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
-                    values.put(MediaStore.MediaColumns.MIME_TYPE, "application/x-bat");
-                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-
-                    Uri uri = resolver.insert(queryUri, values);
-                    if (uri != null) {
-                        try (OutputStream os = resolver.openOutputStream(uri, "wt")) {
-                            if (os != null) {
-                                os.write(content.getBytes(StandardCharsets.UTF_8));
-                                os.flush();
-                                success = true;
-                            }
-                        }
-                        values.clear();
-                        values.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                        resolver.update(uri, values, null, null);
-                    }
-                }
-            } catch (Exception e) {
-                errorMsg = e.getMessage();
-            }
-
-            final boolean finalSuccess = success;
-            final String finalError = errorMsg;
-            mainHandler.post(() -> {
-                if (finalSuccess) {
-                    Snackbar.make(targetView, "Saved " + fileName + " to Downloads", Snackbar.LENGTH_LONG)
-                            .setAction("OPEN FOLDER", v -> openDownloadsFolder())
-                            .show();
-                } else {
-                    showSnackbar("Failed to export: " + (finalError != null ? finalError : "Could not create file"));
-                }
-            });
-        });
-    }
-
-    private void openDownloadsFolder() {
-        try {
-            Intent intent = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
-        } catch (Exception e) {
-            try {
-                Intent intent = new Intent(Intent.ACTION_VIEW);
-                Uri uri = Uri.parse("content://com.android.externalstorage.documents/document/primary:Download");
-                intent.setDataAndType(uri, "vnd.android.document/directory");
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent);
-            } catch (Exception ex) {
-                showSnackbar("Saved in device's Download folder");
-            }
-        }
-    }
-
-    private void showInfoDialog(MaterialAlertDialogBuilder builder) {
-        if (isFinishing() || isDestroyed()) return;
+    private void showInfoDialog(@Nullable AlertDialog dialog) {
+        if (dialog == null) return;
         if (infoDialog != null && infoDialog.isShowing()) {
             infoDialog.dismiss();
         }
-        infoDialog = builder.show();
+        infoDialog = dialog;
     }
 
     private void showAutoBlockerHelpDialog() {
-        CharSequence formattedMessage = HtmlCompat.fromHtml(
-                "<b>What this command does</b><br>" +
-                "Freezes Samsung's Auto Blocker package (com.samsung.android.rampart) for user 0.<br><br>" +
-                "<b>Why you need it</b><br>" +
-                "Samsung Auto Blocker monitors physical USB ports and developer settings, blocking ADB commands, developer tooling, and sideloading. Even if you turn Auto Blocker OFF in Settings, background security policies can still silently prevent ADB from opening properly.<br><br>" +
-                "<b>Knox &amp; safety</b><br>" +
-                "Freezing a package via ADB does not trip Knox or void warranty. The app remains safely installed on the system partition.<br><br>" +
-                "<b>How to revert</b><br>" +
-                "Run from your PC:<br>" +
-                "<tt>adb shell pm enable com.samsung.android.rampart</tt>",
-                HtmlCompat.FROM_HTML_MODE_LEGACY
-        );
-
-        showInfoDialog(new MaterialAlertDialogBuilder(this)
-                .setIcon(R.drawable.ic_help_outline)
-                .setTitle("Why Freeze Auto Blocker?")
-                .setMessage(formattedMessage)
-                .setPositiveButton("Understood", null));
+        showInfoDialog(DebugPortDialogHelper.showAutoBlockerHelpDialog(this));
     }
 
     private void showPermissionHelpDialog() {
-        CharSequence formattedMessage = HtmlCompat.fromHtml(
-                "<b>What this command does</b><br>" +
-                "Grants this app permission to modify system-level developer toggles (USB Debugging &amp; Wireless Debugging).<br><br>" +
-                "<b>Why you need it</b><br>" +
-                "Android restricts regular apps from toggling developer settings. Granting this once via PC ADB empowers both Quick Settings tiles to switch USB and Wireless Debugging on and off with 1 tap.<br><br>" +
-                "<b>Safety &amp; revocation</b><br>" +
-                "The permission is only used to toggle ADB states. Uninstalling the app revokes it completely.",
-                HtmlCompat.FROM_HTML_MODE_LEGACY
-        );
-
-        showInfoDialog(new MaterialAlertDialogBuilder(this)
-                .setIcon(R.drawable.ic_help_outline)
-                .setTitle("Why WRITE_SECURE_SETTINGS?")
-                .setMessage(formattedMessage)
-                .setPositiveButton("Understood", null));
+        showInfoDialog(DebugPortDialogHelper.showPermissionHelpDialog(this));
     }
 
     private void showScriptHelpDialog() {
-        boolean samsungBlocker = isAutoBlockerSupported(this);
-        String deviceModel = (Build.MODEL != null && !Build.MODEL.trim().isEmpty())
-                ? TextUtils.htmlEncode(Build.MODEL.trim())
-                : "Your Phone";
-        String scriptName = samsungBlocker ? "setup_debugport.bat" : "grant_permission.bat";
-        String actionsHtml = samsungBlocker
-                ? "1. Disables Samsung Auto Blocker (com.samsung.android.rampart)<br>" +
-                  "2. Grants WRITE_SECURE_SETTINGS to DebugPort<br><br>"
-                : "1. Grants WRITE_SECURE_SETTINGS to DebugPort so both Quick Settings tiles can toggle ADB in 1 tap<br><br>";
-        String safetyHtml = samsungBlocker
-                ? "Uses standard ADB commands with status confirmation and error handling. It does not modify system partitions or trip Knox."
-                : "Uses standard ADB commands with status confirmation and error handling. Uninstalling the app revokes the permission completely.";
-
-        CharSequence formattedMessage = HtmlCompat.fromHtml(
-                "<b>What this script does</b><br>" +
-                "A Windows batch script (<b>" + scriptName + "</b>) that automates your PC setup in a single double-click.<br><br>" +
-                "<b>Actions performed</b><br>" +
-                actionsHtml +
-                "<b>How to use it</b><br>" +
-                "1. Tap the left half of the button to export.<br>" +
-                "2. Connect your phone to your PC via USB cable.<br>" +
-                "3. In Windows Explorer, open:<br>" +
-                "<i>This PC &gt; " + deviceModel + " &gt; Download</i><br>" +
-                "4. Double-click <b>" + scriptName + "</b>.<br><br>" +
-                "<b>Safety</b><br>" +
-                safetyHtml,
-                HtmlCompat.FROM_HTML_MODE_LEGACY
-        );
-
-        showInfoDialog(new MaterialAlertDialogBuilder(this)
-                .setIcon(R.drawable.ic_help_outline)
-                .setTitle("1-Click Setup Script Help")
-                .setMessage(formattedMessage)
-                .setPositiveButton("Understood", null));
+        showInfoDialog(DebugPortDialogHelper.showScriptHelpDialog(
+                this,
+                SamsungBlockerHelper.isAutoBlockerSupported(this)
+        ));
     }
 
     private void showWirelessAutoLockHelpDialog() {
-        CharSequence formattedMessage = HtmlCompat.fromHtml(
-                "<b>How the timer works</b><br>" +
-                "Countdown starts immediately as soon as Wireless Debugging turns on and automatically closes the port once your chosen time limit expires. (Android also disables Wireless Debugging immediately if Wi-Fi disconnects.)<br><br>" +
-                "<b>Resetting via ADB (AI Agents &amp; Scripts)</b><br>" +
-                "AI coding agents or build scripts can reset the countdown back to your configured slider limit mid-work so the session doesn't expire during an active task:<br><br>" +
-                "<tt>" + AdbControlProvider.CMD_ADB_RESET + "</tt><br><br>" +
-                "<b>Check remaining time</b><br>" +
-                "<tt>" + AdbControlProvider.CMD_ADB_STATUS + "</tt><br><br>" +
-                "<b>Security</b><br>" +
-                "Protected at the OS level (<tt>SHELL_UID</tt>) — only an authenticated ADB host can reset the timer, never apps installed on your phone.",
-                HtmlCompat.FROM_HTML_MODE_LEGACY
-        );
-
-        showInfoDialog(new MaterialAlertDialogBuilder(this)
-                .setIcon(R.drawable.ic_help_outline)
-                .setTitle("Session Auto-Lock & ADB Reset")
-                .setMessage(formattedMessage)
-                .setNeutralButton("Copy Command", (d, w) ->
-                        copyToClipboard(AdbControlProvider.CMD_ADB_RESET, "ADB reset command copied"))
-                .setNegativeButton("Share", (d, w) ->
-                        shareText(AdbControlProvider.CMD_ADB_RESET, "Share ADB Reset Command to PC"))
-                .setPositiveButton("Done", null));
+        showInfoDialog(DebugPortDialogHelper.showWirelessAutoLockHelpDialog(this, dialogActionListener));
     }
 }

@@ -169,7 +169,7 @@ public class AdbControlProvider extends ContentProvider {
         }
 
         int timeoutMins = WirelessAutoDisableManager.getTimeoutMinutes(context);
-        WirelessAutoDisableManager.updateAutoDisableState(context, true);
+        WirelessAutoDisableManager.resetTimeout(context);
         int remainingSec = WirelessAutoDisableManager.getRemainingSeconds(context);
         notifyUiReset();
 
@@ -197,7 +197,7 @@ public class AdbControlProvider extends ContentProvider {
         if (AdbSettingsHelper.isWirelessAdbSupported() && AdbSettingsHelper.isWirelessAdbEnabled(context)) {
             anyActiveSession = true;
             if (WirelessAutoDisableManager.isAutoDisableEnabled(context)) {
-                WirelessAutoDisableManager.updateAutoDisableState(context, true);
+                WirelessAutoDisableManager.resetTimeout(context);
                 didReset = true;
             }
         }

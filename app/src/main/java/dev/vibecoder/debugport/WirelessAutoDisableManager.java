@@ -173,6 +173,17 @@ public class WirelessAutoDisableManager {
         }
     }
 
+    /**
+     * Atomically restarts the active Wireless Session Auto-Lock timer back to the configured limit.
+     */
+    public static synchronized void resetTimeout(Context context) {
+        if (isAutoDisableEnabled(context) && AdbSettingsHelper.isWirelessAdbEnabled(context)) {
+            int mins = getTimeoutMinutes(context);
+            cancelTimeout(context);
+            scheduleTimeout(context, mins * 60L * 1000L);
+        }
+    }
+
     public static synchronized void onBootCompleted(Context context) {
         SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().remove(KEY_WIFI_TRIGGER_REALTIME).remove(KEY_WIFI_BOOT_COUNT).apply();
@@ -228,7 +239,7 @@ public class WirelessAutoDisableManager {
         if (alarmManager == null) return;
 
         long triggerElapsed = SystemClock.elapsedRealtime() + delayMillis;
-        int bootCount = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+        int bootCount = AutoDisableManager.getCurrentBootCount(context);
 
         SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit()
@@ -318,7 +329,7 @@ public class WirelessAutoDisableManager {
         if (triggerElapsed <= 0) return -1;
 
         int storedBootCount = prefs.getInt(KEY_WIFI_BOOT_COUNT, -1);
-        int currentBootCount = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+        int currentBootCount = AutoDisableManager.getCurrentBootCount(context);
         if (storedBootCount != -1 && currentBootCount != -1 && storedBootCount != currentBootCount) {
             // Rebooted
             prefs.edit().remove(KEY_WIFI_TRIGGER_REALTIME).remove(KEY_WIFI_BOOT_COUNT).apply();

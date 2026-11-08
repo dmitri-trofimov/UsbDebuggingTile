@@ -173,6 +173,14 @@ public class UsbMonitorService extends Service {
     @Override
     public void onDestroy() {
         unregisterUsbReceiver();
+        try {
+            stopForeground(STOP_FOREGROUND_REMOVE);
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.cancel(NOTIFICATION_ID_MONITOR);
+            }
+        } catch (Exception ignored) {
+        }
         super.onDestroy();
     }
 
