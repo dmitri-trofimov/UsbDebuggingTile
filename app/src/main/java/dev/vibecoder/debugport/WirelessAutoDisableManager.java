@@ -73,14 +73,11 @@ public class WirelessAutoDisableManager {
     }
 
     public static String formatTimeout(int minutes) {
-        if (minutes == 60) return "1 hour";
-        if (minutes > 60 && minutes % 60 == 0) return (minutes / 60) + " hours";
-        return minutes + " min";
+        return AutoLockUtils.formatTimeout(minutes);
     }
 
     public static String formatTimeoutShort(int minutes) {
-        if (minutes >= 60 && minutes % 60 == 0) return (minutes / 60) + "h";
-        return minutes + "m";
+        return AutoLockUtils.formatTimeoutShort(minutes);
     }
 
     public static void registerResumedActivity(MainActivity activity) {
@@ -336,14 +333,13 @@ public class WirelessAutoDisableManager {
             return -1;
         }
 
-        long diff = triggerElapsed - SystemClock.elapsedRealtime();
         long maxValidMillis = getTimeoutMinutes(context) * 60L * 1000L + 5_000L;
-        if (diff > maxValidMillis) {
+        int remaining = AutoLockUtils.calculateRemainingSeconds(triggerElapsed, maxValidMillis);
+        if (remaining < 0) {
             prefs.edit().remove(KEY_WIFI_TRIGGER_REALTIME).remove(KEY_WIFI_BOOT_COUNT).apply();
             return -1;
         }
-        if (diff <= 0) return 0;
-        return (int) ((diff + 999L) / 1000L);
+        return remaining;
     }
 
     public static void cancelNotification(Context context) {

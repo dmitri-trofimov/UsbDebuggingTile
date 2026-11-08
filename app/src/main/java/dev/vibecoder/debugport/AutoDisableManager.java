@@ -90,13 +90,11 @@ public class AutoDisableManager {
     }
 
     public static String formatTimeout(int minutes) {
-        if (minutes == 60) return "1 hour";
-        return minutes + " min";
+        return AutoLockUtils.formatTimeout(minutes);
     }
 
     public static String formatTimeoutShort(int minutes) {
-        if (minutes == 60) return "1h";
-        return minutes + "m";
+        return AutoLockUtils.formatTimeoutShort(minutes);
     }
 
     public static boolean isAutoDisableEnabled(Context context) {
@@ -358,15 +356,13 @@ public class AutoDisableManager {
             return -1;
         }
 
-        long now = SystemClock.elapsedRealtime();
-        long diff = triggerElapsed - now;
         long maxValidMillis = getTimeoutMinutes(context) * 60L * 1000L + 5_000L;
-        if (diff > maxValidMillis) {
+        int remaining = AutoLockUtils.calculateRemainingSeconds(triggerElapsed, maxValidMillis);
+        if (remaining < 0) {
             prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
             return -1;
         }
-        if (diff <= 0) return 0;
-        return (int) ((diff + 999L) / 1000L);
+        return remaining;
     }
 
     public static void cancelNotification(Context context) {

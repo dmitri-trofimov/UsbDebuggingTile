@@ -28,6 +28,8 @@ import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
@@ -61,6 +63,8 @@ public class MainActivity extends AppCompatActivity {
     public static final String CMD_GRANT = SetupScriptExporter.CMD_GRANT;
     public static final String BAT_GRANT_SCRIPT = SetupScriptExporter.BAT_GRANT_SCRIPT;
     public static final String BAT_SETUP_SCRIPT = SetupScriptExporter.BAT_SETUP_SCRIPT;
+    public static final String SH_GRANT_SCRIPT = SetupScriptExporter.SH_GRANT_SCRIPT;
+    public static final String SH_SETUP_SCRIPT = SetupScriptExporter.SH_SETUP_SCRIPT;
 
     public static final int AUTO_BLOCKER_NOT_SUPPORTED = SamsungBlockerHelper.AUTO_BLOCKER_NOT_SUPPORTED;
     public static final int AUTO_BLOCKER_FROZEN = SamsungBlockerHelper.AUTO_BLOCKER_FROZEN;
@@ -189,6 +193,10 @@ public class MainActivity extends AppCompatActivity {
 
     private static final String STATE_PERM_CMD_EXPANDED = "state_perm_cmd_expanded";
     private static final String STATE_BLOCKER_CMD_EXPANDED = "state_blocker_cmd_expanded";
+    private static final String PREF_KEY_NOTIF_REQUESTED = "pref_notif_permission_requested";
+
+    private final ActivityResultLauncher<String> notificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> updateUi());
 
     private final ExecutorService exportExecutor = Executors.newSingleThreadExecutor();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -303,16 +311,18 @@ public class MainActivity extends AppCompatActivity {
         nestedScrollView = findViewById(R.id.nestedScrollView);
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.coordinatorLayout), (v, windowInsets) -> {
-            Insets insets = windowInsets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets insets = windowInsets.getInsets(
+                    WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
+            );
             View toolbar = findViewById(R.id.toolbar);
             if (toolbar != null) {
-                toolbar.setPadding(0, insets.top, 0, 0);
+                toolbar.setPadding(insets.left, insets.top, insets.right, 0);
             }
             if (nestedScrollView != null) {
                 nestedScrollView.setPadding(
-                        nestedScrollView.getPaddingLeft(),
+                        insets.left,
                         nestedScrollView.getPaddingTop(),
-                        nestedScrollView.getPaddingRight(),
+                        insets.right,
                         insets.bottom + (int) (32 * getResources().getDisplayMetrics().density)
                 );
             }
@@ -392,15 +402,20 @@ public class MainActivity extends AppCompatActivity {
         if (cardNotificationContainer != null) {
             cardNotificationContainer.setOnClickListener(v -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    if (shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS)) {
-                        requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 101);
+                    boolean alreadyPrompted = getPreferences(Context.MODE_PRIVATE)
+                            .getBoolean(PREF_KEY_NOTIF_REQUESTED, false);
+                    boolean canShowRationale = shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS);
+
+                    if (!alreadyPrompted || canShowRationale) {
+                        getPreferences(Context.MODE_PRIVATE).edit().putBoolean(PREF_KEY_NOTIF_REQUESTED, true).apply();
+                        notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS);
                     } else {
                         try {
                             Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
                             intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
                             startActivity(intent);
                         } catch (Exception e) {
-                            requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 101);
+                            notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS);
                         }
                     }
                 }
@@ -610,9 +625,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void triggerExportBatchScript(@Nullable View anchorView) {
         boolean blockerSupported = SamsungBlockerHelper.isAutoBlockerSupported(this);
-        String fileName = blockerSupported ? "setup_debugport.bat" : "grant_permission.bat";
-        String content = blockerSupported ? SetupScriptExporter.BAT_SETUP_SCRIPT : SetupScriptExporter.BAT_GRANT_SCRIPT;
-        SetupScriptExporter.exportBatchFile(this, exportExecutor, mainHandler, fileName, content, anchorView);
+        SetupScriptExporter.exportSetupScripts(this, exportExecutor, mainHandler, blockerSupported, anchorView);
     }
 
     @Override
@@ -941,16 +954,9 @@ public class MainActivity extends AppCompatActivity {
     private void requestNotificationPermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             if (checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{android.Manifest.permission.POST_NOTIFICATIONS}, 101);
+                getPreferences(Context.MODE_PRIVATE).edit().putBoolean(PREF_KEY_NOTIF_REQUESTED, true).apply();
+                notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS);
             }
-        }
-    }
-
-    @Override
-    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-        if (requestCode == 101) {
-            updateUi();
         }
     }
 
@@ -1540,12 +1546,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private String formatRemainingTime(int remainingSeconds) {
-        int hours = remainingSeconds / 3600;
-        int minutes = (remainingSeconds % 3600) / 60;
-        int seconds = remainingSeconds % 60;
-        return hours > 0
-                ? String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
-                : String.format(Locale.US, "%d:%02d", minutes, seconds);
+        return AutoLockUtils.formatRemainingTime(remainingSeconds);
     }
 
     private void copyToClipboard(String text, String confirmationMessage) {

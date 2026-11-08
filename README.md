@@ -22,7 +22,7 @@ Keep your physical USB port and Wi-Fi ADB daemon closed against juice-jacking an
 - 🎨 **Material 3 Expressive Design**:
   - **Segmented Feature Capsules**: Paired toggle + timer cards (`28dp` outer / `8dp` inner corners) with zero nested card clutter.
   - **Semantic Transport Palettes & Calm Sub-Controls**: **USB-3.0 Cobalt Blue** for USB and **RF Spectrum Indigo-Violet** for Wireless when active, while idle Auto-Lock controls recede into calm `Secondary` tones.
-- 🛡️ **Samsung One UI & Auto Blocker Awareness**: Built-in detection for Samsung Auto Blocker (`com.samsung.android.rampart`) and 1-click `.bat` PC setup script export.
+- 🛡️ **Samsung One UI & Auto Blocker Awareness**: Built-in detection for Samsung Auto Blocker (`com.samsung.android.rampart`) and 1-click cross-platform PC setup script export (`.bat` and `.sh`).
 
 ---
 
@@ -32,9 +32,11 @@ Because Android protects system-level developer toggles, grant `WRITE_SECURE_SET
 
 ### Option A: 1-Click Script (Recommended)
 1. Open **DebugPort** on your phone.
-2. Tap **Export 1-Click Setup Script (.bat)**.
-3. Connect your device to your PC via USB cable.
-4. Open your phone's `Download` folder on your PC and double-click `setup_debugport.bat`.
+2. Tap **Export 1-Click Setup Script (.bat & .sh)**.
+3. Connect your device to your computer via USB cable.
+4. Open your phone's `Download` folder on your computer:
+   - **Windows:** Double-click `setup_debugport.bat`
+   - **macOS / Linux:** Run `bash setup_debugport.sh`
 
 ### Option B: Manual ADB Commands
 ```bash

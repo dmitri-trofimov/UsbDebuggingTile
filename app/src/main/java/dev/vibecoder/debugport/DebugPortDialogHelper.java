@@ -97,7 +97,7 @@ public final class DebugPortDialogHelper {
         String deviceModel = (Build.MODEL != null && !Build.MODEL.trim().isEmpty())
                 ? TextUtils.htmlEncode(Build.MODEL.trim())
                 : "Your Phone";
-        String scriptName = samsungBlocker ? "setup_debugport.bat" : "grant_permission.bat";
+        String scriptName = samsungBlocker ? "setup_debugport" : "grant_permission";
         String actionsHtml = samsungBlocker
                 ? "1. Disables Samsung Auto Blocker (com.samsung.android.rampart)<br>" +
                   "2. Grants WRITE_SECURE_SETTINGS to DebugPort<br><br>"
@@ -108,15 +108,14 @@ public final class DebugPortDialogHelper {
 
         CharSequence formattedMessage = HtmlCompat.fromHtml(
                 "<b>What this script does</b><br>" +
-                "A Windows batch script (<b>" + scriptName + "</b>) that automates your PC setup in a single double-click.<br><br>" +
+                "1-click setup scripts (<b>" + scriptName + ".bat</b> for Windows, <b>" + scriptName + ".sh</b> for macOS/Linux) that automate your setup in seconds.<br><br>" +
                 "<b>Actions performed</b><br>" +
                 actionsHtml +
                 "<b>How to use it</b><br>" +
-                "1. Tap the left half of the button to export.<br>" +
-                "2. Connect your phone to your PC via USB cable.<br>" +
-                "3. In Windows Explorer, open:<br>" +
-                "<i>This PC &gt; " + deviceModel + " &gt; Download</i><br>" +
-                "4. Double-click <b>" + scriptName + "</b>.<br><br>" +
+                "1. Tap export to save both scripts into Downloads.<br>" +
+                "2. Connect your phone to your computer via USB.<br>" +
+                "3. <b>Windows:</b> Double-click <tt>" + scriptName + ".bat</tt>.<br>" +
+                "4. <b>macOS / Linux:</b> Run <tt>bash " + scriptName + ".sh</tt>.<br><br>" +
                 "<b>Safety</b><br>" +
                 safetyHtml,
                 HtmlCompat.FROM_HTML_MODE_LEGACY
@@ -201,8 +200,8 @@ public final class DebugPortDialogHelper {
 
         if (btnSheetExportBat != null) {
             btnSheetExportBat.setText(autoBlockerSupported
-                    ? "Export setup_debugport.bat"
-                    : "Export grant_permission.bat");
+                    ? "Export setup_debugport (.bat & .sh)"
+                    : "Export grant_permission (.bat & .sh)");
             btnSheetExportBat.setOnClickListener(v -> {
                 sheet.dismiss();
                 if (listener != null) {

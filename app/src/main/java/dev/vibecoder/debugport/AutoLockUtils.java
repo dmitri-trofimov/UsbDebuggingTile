@@ -1,0 +1,62 @@
+package dev.vibecoder.debugport;
+
+import android.os.SystemClock;
+
+import java.util.Locale;
+
+/**
+ * Common formatting and arithmetic utility methods for auto-lock timers.
+ */
+public final class AutoLockUtils {
+
+    private AutoLockUtils() {
+    }
+
+    /**
+     * Formats timeout minutes into readable text (e.g. "1 hour", "2 hours", "10 min").
+     */
+    public static String formatTimeout(int minutes) {
+        if (minutes == 60) return "1 hour";
+        if (minutes > 60 && minutes % 60 == 0) return (minutes / 60) + " hours";
+        return minutes + " min";
+    }
+
+    /**
+     * Formats timeout minutes into compact short badge text (e.g. "1h", "2h", "10m").
+     */
+    public static String formatTimeoutShort(int minutes) {
+        if (minutes >= 60 && minutes % 60 == 0) return (minutes / 60) + "h";
+        return minutes + "m";
+    }
+
+    /**
+     * Formats countdown seconds into hh:mm:ss or mm:ss format.
+     */
+    public static String formatRemainingTime(int remainingSeconds) {
+        if (remainingSeconds < 0) return "0:00";
+        int hours = remainingSeconds / 3600;
+        int minutes = (remainingSeconds % 3600) / 60;
+        int seconds = remainingSeconds % 60;
+        return hours > 0
+                ? String.format(Locale.US, "%d:%02d:%02d", hours, minutes, seconds)
+                : String.format(Locale.US, "%d:%02d", minutes, seconds);
+    }
+
+    /**
+     * Calculates remaining seconds from an elapsed realtime deadline with ceiling division.
+     * Returns:
+     *   > 0 : active countdown seconds
+     *   == 0: countdown has expired
+     *   < 0 : invalid or clock jump exceeded
+     */
+    public static int calculateRemainingSeconds(long triggerElapsedRealtime, long maxValidMillis) {
+        if (triggerElapsedRealtime <= 0) return -1;
+        long now = SystemClock.elapsedRealtime();
+        long diff = triggerElapsedRealtime - now;
+        if (diff > maxValidMillis) {
+            return -1;
+        }
+        if (diff <= 0) return 0;
+        return (int) ((diff + 999L) / 1000L);
+    }
+}

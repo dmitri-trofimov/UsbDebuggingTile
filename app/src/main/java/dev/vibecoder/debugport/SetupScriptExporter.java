@@ -21,7 +21,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
 
 /**
- * Handles generating and exporting 1-click Windows setup batch files into the Downloads directory.
+ * Handles generating and exporting 1-click Windows (.bat) and macOS/Linux (.sh) setup scripts
+ * into the Downloads directory.
  */
 public final class SetupScriptExporter {
 
@@ -135,7 +136,120 @@ public final class SetupScriptExporter {
             "echo.\r\n" +
             "pause\r\n";
 
+    public static final String SH_GRANT_SCRIPT =
+            "#!/usr/bin/env bash\n" +
+            "set -e\n" +
+            "echo \"============================================================\"\n" +
+            "echo \"  DebugPort: Grant WRITE_SECURE_SETTINGS (macOS / Linux)\"\n" +
+            "echo \"============================================================\"\n" +
+            "echo \"\"\n" +
+            "ADB_BIN=\"adb\"\n" +
+            "if ! command -v adb >/dev/null 2>&1; then\n" +
+            "    if [ -x \"$HOME/Library/Android/sdk/platform-tools/adb\" ]; then\n" +
+            "        ADB_BIN=\"$HOME/Library/Android/sdk/platform-tools/adb\"\n" +
+            "    elif [ -x \"$ANDROID_HOME/platform-tools/adb\" ]; then\n" +
+            "        ADB_BIN=\"$ANDROID_HOME/platform-tools/adb\"\n" +
+            "    elif [ -x \"$ANDROID_SDK_ROOT/platform-tools/adb\" ]; then\n" +
+            "        ADB_BIN=\"$ANDROID_SDK_ROOT/platform-tools/adb\"\n" +
+            "    else\n" +
+            "        echo \"[ERROR] adb was not found in PATH or standard Android SDK directories.\"\n" +
+            "        echo \"Please install Android platform-tools or add adb to your PATH.\"\n" +
+            "        exit 1\n" +
+            "    fi\n" +
+            "fi\n" +
+            "echo \"Using ADB from: $ADB_BIN\"\n" +
+            "echo \"Waiting for physical device via ADB...\"\n" +
+            "\"$ADB_BIN\" -d wait-for-device\n" +
+            "echo \"Device detected!\"\n" +
+            "echo \"Granting permission to dev.vibecoder.debugport...\"\n" +
+            "\"$ADB_BIN\" -d shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS\n" +
+            "echo \"============================================================\"\n" +
+            "echo \"[SUCCESS] Permission granted successfully!\"\n" +
+            "echo \"You can now toggle USB and Wireless Debugging from Quick Settings.\"\n" +
+            "echo \"============================================================\"\n";
+
+    public static final String SH_SETUP_SCRIPT =
+            "#!/usr/bin/env bash\n" +
+            "set -e\n" +
+            "echo \"============================================================\"\n" +
+            "echo \"         DebugPort - 1-Click Setup (macOS / Linux)\"\n" +
+            "echo \"============================================================\"\n" +
+            "echo \"\"\n" +
+            "ADB_BIN=\"adb\"\n" +
+            "if ! command -v adb >/dev/null 2>&1; then\n" +
+            "    if [ -x \"$HOME/Library/Android/sdk/platform-tools/adb\" ]; then\n" +
+            "        ADB_BIN=\"$HOME/Library/Android/sdk/platform-tools/adb\"\n" +
+            "    elif [ -x \"$ANDROID_HOME/platform-tools/adb\" ]; then\n" +
+            "        ADB_BIN=\"$ANDROID_HOME/platform-tools/adb\"\n" +
+            "    elif [ -x \"$ANDROID_SDK_ROOT/platform-tools/adb\" ]; then\n" +
+            "        ADB_BIN=\"$ANDROID_SDK_ROOT/platform-tools/adb\"\n" +
+            "    else\n" +
+            "        echo \"[ERROR] adb was not found in PATH or standard Android SDK directories.\"\n" +
+            "        echo \"Please install Android platform-tools or add adb to your PATH.\"\n" +
+            "        exit 1\n" +
+            "    fi\n" +
+            "fi\n" +
+            "echo \"Using ADB from: $ADB_BIN\"\n" +
+            "echo \"Waiting for physical device via ADB...\"\n" +
+            "\"$ADB_BIN\" -d wait-for-device\n" +
+            "echo \"Device detected!\"\n" +
+            "echo \"\"\n" +
+            "echo \"[1/2] Checking Samsung Auto Blocker...\"\n" +
+            "if \"$ADB_BIN\" -d shell pm path com.samsung.android.rampart >/dev/null 2>&1; then\n" +
+            "    echo \"Disabling Samsung Auto Blocker...\"\n" +
+            "    \"$ADB_BIN\" -d shell pm disable-user --user 0 com.samsung.android.rampart\n" +
+            "else\n" +
+            "    echo \"Samsung Auto Blocker not present on this device - skipping.\"\n" +
+            "fi\n" +
+            "echo \"\"\n" +
+            "echo \"[2/2] Granting WRITE_SECURE_SETTINGS to DebugPort...\"\n" +
+            "\"$ADB_BIN\" -d shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS\n" +
+            "echo \"============================================================\"\n" +
+            "echo \"[SUCCESS] Setup completed successfully!\"\n" +
+            "echo \"DebugPort is ready for 1-tap toggling in Quick Settings.\"\n" +
+            "echo \"============================================================\"\n";
+
     private SetupScriptExporter() {
+    }
+
+    public static void exportSetupScripts(Activity activity, ExecutorService executor, Handler mainHandler,
+                                          boolean blockerSupported, View anchorView) {
+        String baseName = blockerSupported ? "setup_debugport" : "grant_permission";
+        String batContent = blockerSupported ? BAT_SETUP_SCRIPT : BAT_GRANT_SCRIPT;
+        String shContent = blockerSupported ? SH_SETUP_SCRIPT : SH_GRANT_SCRIPT;
+
+        if (activity == null) return;
+        View targetView = anchorView != null && anchorView.isAttachedToWindow()
+                ? anchorView
+                : activity.findViewById(android.R.id.content);
+
+        if (targetView != null) {
+            Snackbar.make(targetView, "Exporting " + baseName + " (.bat & .sh)...", Snackbar.LENGTH_SHORT).show();
+        }
+
+        executor.execute(() -> {
+            ContentResolver resolver = activity.getContentResolver();
+            boolean batOk = writeToDownloads(resolver, baseName + ".bat", "application/x-bat", batContent);
+            boolean shOk = writeToDownloads(resolver, baseName + ".sh", "application/x-sh", shContent);
+            boolean anySuccess = batOk || shOk;
+
+            mainHandler.post(() -> {
+                if (activity.isFinishing() || activity.isDestroyed()) return;
+                View currentTarget = anchorView != null && anchorView.isAttachedToWindow()
+                        ? anchorView
+                        : activity.findViewById(android.R.id.content);
+                if (currentTarget == null) return;
+
+                if (anySuccess) {
+                    Snackbar.make(currentTarget, "Saved " + baseName + " (.bat & .sh) to Downloads", Snackbar.LENGTH_LONG)
+                            .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
+                            .show();
+                } else {
+                    Snackbar.make(currentTarget, "Failed to export setup scripts to Downloads", Snackbar.LENGTH_SHORT)
+                            .show();
+                }
+            });
+        });
     }
 
     public static void exportBatchFile(Activity activity, ExecutorService executor, Handler mainHandler,
@@ -150,69 +264,10 @@ public final class SetupScriptExporter {
         }
 
         executor.execute(() -> {
-            boolean success = false;
-            String errorMsg = null;
-            try {
-                ContentResolver resolver = activity.getContentResolver();
-                Uri queryUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
-                String selection = MediaStore.MediaColumns.DISPLAY_NAME + " = ?";
-                String[] selectionArgs = new String[]{fileName};
+            ContentResolver resolver = activity.getContentResolver();
+            String mimeType = fileName.endsWith(".sh") ? "application/x-sh" : "application/x-bat";
+            boolean success = writeToDownloads(resolver, fileName, mimeType, content);
 
-                Uri targetUri = null;
-                try (Cursor cursor = resolver.query(queryUri, new String[]{MediaStore.MediaColumns._ID}, selection, selectionArgs, null)) {
-                    if (cursor != null && cursor.moveToFirst()) {
-                        long id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID));
-                        targetUri = ContentUris.withAppendedId(queryUri, id);
-                    }
-                } catch (Exception ignored) {
-                }
-
-                if (targetUri != null) {
-                    try {
-                        try (OutputStream os = resolver.openOutputStream(targetUri, "rwt")) {
-                            if (os != null) {
-                                os.write(content.getBytes(StandardCharsets.UTF_8));
-                                os.flush();
-                                success = true;
-                            }
-                        }
-                    } catch (Exception overwriteFailed) {
-                        targetUri = null;
-                    }
-                }
-
-                if (!success) {
-                    try {
-                        resolver.delete(queryUri, selection, selectionArgs);
-                    } catch (Exception ignored) {
-                    }
-
-                    ContentValues values = new ContentValues();
-                    values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
-                    values.put(MediaStore.MediaColumns.MIME_TYPE, "application/x-bat");
-                    values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-                    values.put(MediaStore.MediaColumns.IS_PENDING, 1);
-
-                    Uri uri = resolver.insert(queryUri, values);
-                    if (uri != null) {
-                        try (OutputStream os = resolver.openOutputStream(uri, "wt")) {
-                            if (os != null) {
-                                os.write(content.getBytes(StandardCharsets.UTF_8));
-                                os.flush();
-                                success = true;
-                            }
-                        }
-                        values.clear();
-                        values.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                        resolver.update(uri, values, null, null);
-                    }
-                }
-            } catch (Exception e) {
-                errorMsg = e.getMessage();
-            }
-
-            final boolean finalSuccess = success;
-            final String finalError = errorMsg;
             mainHandler.post(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
                 View currentTarget = anchorView != null && anchorView.isAttachedToWindow()
@@ -220,16 +275,74 @@ public final class SetupScriptExporter {
                         : activity.findViewById(android.R.id.content);
                 if (currentTarget == null) return;
 
-                if (finalSuccess) {
+                if (success) {
                     Snackbar.make(currentTarget, "Saved " + fileName + " to Downloads", Snackbar.LENGTH_LONG)
                             .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
                             .show();
                 } else {
-                    Snackbar.make(currentTarget, "Failed to export: " + (finalError != null ? finalError : "Could not create file"), Snackbar.LENGTH_SHORT)
+                    Snackbar.make(currentTarget, "Failed to export " + fileName + " to Downloads", Snackbar.LENGTH_SHORT)
                             .show();
                 }
             });
         });
+    }
+
+    private static boolean writeToDownloads(ContentResolver resolver, String fileName, String mimeType, String content) {
+        try {
+            Uri queryUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+            String selection = MediaStore.MediaColumns.DISPLAY_NAME + " = ?";
+            String[] selectionArgs = new String[]{fileName};
+
+            Uri targetUri = null;
+            try (Cursor cursor = resolver.query(queryUri, new String[]{MediaStore.MediaColumns._ID}, selection, selectionArgs, null)) {
+                if (cursor != null && cursor.moveToFirst()) {
+                    long id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID));
+                    targetUri = ContentUris.withAppendedId(queryUri, id);
+                }
+            } catch (Exception ignored) {
+            }
+
+            if (targetUri != null) {
+                try {
+                    try (OutputStream os = resolver.openOutputStream(targetUri, "rwt")) {
+                        if (os != null) {
+                            os.write(content.getBytes(StandardCharsets.UTF_8));
+                            os.flush();
+                            return true;
+                        }
+                    }
+                } catch (Exception overwriteFailed) {
+                    targetUri = null;
+                }
+            }
+
+            try {
+                resolver.delete(queryUri, selection, selectionArgs);
+            } catch (Exception ignored) {
+            }
+
+            ContentValues values = new ContentValues();
+            values.put(MediaStore.MediaColumns.DISPLAY_NAME, fileName);
+            values.put(MediaStore.MediaColumns.MIME_TYPE, mimeType);
+            values.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+            values.put(MediaStore.MediaColumns.IS_PENDING, 1);
+
+            Uri uri = resolver.insert(queryUri, values);
+            if (uri != null) {
+                try (OutputStream os = resolver.openOutputStream(uri, "wt")) {
+                    if (os != null) {
+                        os.write(content.getBytes(StandardCharsets.UTF_8));
+                        os.flush();
+                    }
+                }
+                values.clear();
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                resolver.update(uri, values, null, null);
+                return true;
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
     }
 
     public static void openDownloadsFolder(Context context) {

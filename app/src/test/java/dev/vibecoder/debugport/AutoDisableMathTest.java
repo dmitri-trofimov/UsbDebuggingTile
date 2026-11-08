@@ -105,4 +105,31 @@ public class AutoDisableMathTest {
         long diff1001 = 1001L;
         assertEquals(2, (int) ((diff1001 + 999L) / 1000L));
     }
+
+    @Test
+    public void testAutoLockUtilsRemainingTimeFormat() {
+        assertEquals("0:00", AutoLockUtils.formatRemainingTime(-1));
+        assertEquals("0:00", AutoLockUtils.formatRemainingTime(0));
+        assertEquals("0:05", AutoLockUtils.formatRemainingTime(5));
+        assertEquals("0:59", AutoLockUtils.formatRemainingTime(59));
+        assertEquals("1:00", AutoLockUtils.formatRemainingTime(60));
+        assertEquals("9:45", AutoLockUtils.formatRemainingTime(585));
+        assertEquals("1:00:00", AutoLockUtils.formatRemainingTime(3600));
+        assertEquals("2:15:30", AutoLockUtils.formatRemainingTime(8130));
+    }
+
+    @Test
+    public void testAutoLockUtilsTimeoutFormatting() {
+        assertEquals("1 min", AutoLockUtils.formatTimeout(1));
+        assertEquals("10 min", AutoLockUtils.formatTimeout(10));
+        assertEquals("1 hour", AutoLockUtils.formatTimeout(60));
+        assertEquals("2 hours", AutoLockUtils.formatTimeout(120));
+        assertEquals("4 hours", AutoLockUtils.formatTimeout(240));
+
+        assertEquals("1m", AutoLockUtils.formatTimeoutShort(1));
+        assertEquals("10m", AutoLockUtils.formatTimeoutShort(10));
+        assertEquals("1h", AutoLockUtils.formatTimeoutShort(60));
+        assertEquals("2h", AutoLockUtils.formatTimeoutShort(120));
+        assertEquals("4h", AutoLockUtils.formatTimeoutShort(240));
+    }
 }

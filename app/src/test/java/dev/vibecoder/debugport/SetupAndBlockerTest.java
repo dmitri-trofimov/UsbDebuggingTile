@@ -36,8 +36,20 @@ public class SetupAndBlockerTest {
         assertTrue(SetupScriptExporter.BAT_SETUP_SCRIPT.contains("com.samsung.android.rampart"));
         assertTrue(SetupScriptExporter.BAT_SETUP_SCRIPT.contains("dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS"));
 
+        // Verify shell script contents (macOS / Linux)
+        assertNotNull(SetupScriptExporter.SH_GRANT_SCRIPT);
+        assertTrue(SetupScriptExporter.SH_GRANT_SCRIPT.startsWith("#!/usr/bin/env bash"));
+        assertTrue(SetupScriptExporter.SH_GRANT_SCRIPT.contains("dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS"));
+
+        assertNotNull(SetupScriptExporter.SH_SETUP_SCRIPT);
+        assertTrue(SetupScriptExporter.SH_SETUP_SCRIPT.startsWith("#!/usr/bin/env bash"));
+        assertTrue(SetupScriptExporter.SH_SETUP_SCRIPT.contains("com.samsung.android.rampart"));
+        assertTrue(SetupScriptExporter.SH_SETUP_SCRIPT.contains("dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS"));
+
         assertEquals(SetupScriptExporter.BAT_GRANT_SCRIPT, MainActivity.BAT_GRANT_SCRIPT);
         assertEquals(SetupScriptExporter.BAT_SETUP_SCRIPT, MainActivity.BAT_SETUP_SCRIPT);
+        assertEquals(SetupScriptExporter.SH_GRANT_SCRIPT, MainActivity.SH_GRANT_SCRIPT);
+        assertEquals(SetupScriptExporter.SH_SETUP_SCRIPT, MainActivity.SH_SETUP_SCRIPT);
     }
 
     @Test

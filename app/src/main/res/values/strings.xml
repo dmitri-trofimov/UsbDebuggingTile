@@ -82,9 +82,9 @@
     <string name="notifications_disabled_subtitle">Auto-lock alerts &amp; QS tile messages will be silent</string>
 
     <!-- Export Buttons & Commands -->
-    <string name="btn_export_setup_script">Export 1-Click Setup Script (.bat)</string>
-    <string name="btn_export_permission_script">Export Permission Script (.bat)</string>
-    <string name="export_footer_note">Automates the remaining PC setup via USB in 1 double-click</string>
+    <string name="btn_export_setup_script">Export 1-Click Setup Script (.bat &amp; .sh)</string>
+    <string name="btn_export_permission_script">Export Permission Script (.bat &amp; .sh)</string>
+    <string name="export_footer_note">Automates the remaining PC setup via USB in 1 click (Windows, macOS, Linux)</string>
     <string name="cmd_grant_permission">adb shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS</string>
     <string name="cmd_freeze_rampart" tools:ignore="TypographyDashes">adb shell pm disable-user --user 0 com.samsung.android.rampart</string>
 
@@ -94,7 +94,7 @@
     <string name="sheet_perm_desc">Android restricts automatic toggle to prevent unauthorized software from modifying system state. You can toggle it manually in Developer Options, or grant the permission once from your PC for 1-tap switching.</string>
     <string name="sheet_btn_open_dev_settings">Open Developer Options</string>
     <string name="sheet_permanent_fix_label">Permanent 1-Tap Access via PC:</string>
-    <string name="sheet_btn_export_bat">Export grant_permission.bat</string>
+    <string name="sheet_btn_export_bat">Export grant_permission (.bat &amp; .sh)</string>
 
     <!-- Content Descriptions -->
     <string name="desc_usb_adb_state_icon">USB ADB State Icon</string>
