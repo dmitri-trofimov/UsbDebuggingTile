@@ -71,7 +71,9 @@ public class UsbMonitorService extends Service {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
             );
         } catch (Exception e) {
-            Log.e(TAG, "Failed to startForeground", e);
+            Log.e(TAG, "Failed to startForeground; aborting UsbMonitorService", e);
+            stopSelf();
+            return;
         }
 
         registerUsbReceiver();

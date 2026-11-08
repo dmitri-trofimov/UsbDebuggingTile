@@ -25,6 +25,7 @@ public class AutoDisableManager {
     public static final String KEY_TIMEOUT_MINUTES = "key_timeout_minutes";
     public static final String KEY_TRIGGER_REALTIME = "key_trigger_realtime";
     public static final String KEY_BOOT_COUNT = "key_boot_count";
+    public static final String KEY_PREFS_MIGRATED = "key_prefs_migrated_from_ce";
 
     public static final String ACTION_AUTO_DISABLE = "dev.vibecoder.debugport.action.AUTO_DISABLE";
     public static final String ACTION_RE_ENABLE = "dev.vibecoder.debugport.action.RE_ENABLE";
@@ -62,13 +63,20 @@ public class AutoDisableManager {
         if (!sPrefsMigrated) {
             synchronized (AutoDisableManager.class) {
                 if (!sPrefsMigrated) {
-                    try {
-                        if (androidx.core.os.UserManagerCompat.isUserUnlocked(context)) {
-                            deviceContext.moveSharedPreferencesFrom(context, PREFS_NAME);
+                    SharedPreferences dePrefs = deviceContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                    if (dePrefs.getBoolean(KEY_PREFS_MIGRATED, false)) {
+                        sPrefsMigrated = true;
+                    } else {
+                        try {
+                            if (androidx.core.os.UserManagerCompat.isUserUnlocked(context)) {
+                                deviceContext.moveSharedPreferencesFrom(context, PREFS_NAME);
+                                dePrefs.edit().putBoolean(KEY_PREFS_MIGRATED, true).apply();
+                                sPrefsMigrated = true;
+                            }
+                        } catch (Exception ignored) {
+                            dePrefs.edit().putBoolean(KEY_PREFS_MIGRATED, true).apply();
                             sPrefsMigrated = true;
                         }
-                    } catch (Exception ignored) {
-                        sPrefsMigrated = true;
                     }
                 }
             }
@@ -135,15 +143,21 @@ public class AutoDisableManager {
     }
 
     /**
-     * Checks whether the USB cable is physically connected to a host/charger.
-     * Uses the kernel's sticky USB_STATE broadcast first, then BatteryManager fallback.
+     * Checks whether the USB port is actively connected and configured with an ADB host/PC.
+     * Differentiates active USB data host connection from pure AC wall chargers and power banks
+     * to protect against juice-jacking when charging at public stations.
      */
     public static boolean isUsbConnected(Context context) {
         Context targetContext = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         try {
             Intent usbIntent = targetContext.registerReceiver(null, new IntentFilter("android.hardware.usb.action.USB_STATE"));
             if (usbIntent != null && usbIntent.getExtras() != null) {
-                return usbIntent.getBooleanExtra("connected", false);
+                boolean connected = usbIntent.getBooleanExtra("connected", false);
+                boolean configured = usbIntent.getBooleanExtra("configured", false);
+                // "configured" is true when USB endpoints have been configured by a USB host (PC/ADB)
+                if (connected && configured) {
+                    return true;
+                }
             }
         } catch (Exception e) {
             Log.w(TAG, "Failed to read USB_STATE", e);
@@ -153,6 +167,7 @@ public class AutoDisableManager {
             Intent batteryIntent = targetContext.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             if (batteryIntent != null) {
                 int plugged = batteryIntent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1);
+                // Specifically require USB host port charging (BATTERY_PLUGGED_USB), not AC wall charger
                 return plugged == BatteryManager.BATTERY_PLUGGED_USB;
             }
         } catch (Exception e) {

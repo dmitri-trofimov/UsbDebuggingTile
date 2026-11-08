@@ -58,4 +58,27 @@ public class SetupAndBlockerTest {
         assertTrue(AdbControlProvider.CMD_ADB_RESET.contains("--method reset"));
         assertTrue(AdbControlProvider.CMD_ADB_STATUS.contains("--method status"));
     }
+
+    @Test
+    public void testAutoDisableManagerConstants() {
+        assertEquals("usb_debug_prefs", AutoDisableManager.PREFS_NAME);
+        assertEquals("key_auto_disable_enabled", AutoDisableManager.KEY_AUTO_DISABLE_ENABLED);
+        assertEquals("key_timeout_minutes", AutoDisableManager.KEY_TIMEOUT_MINUTES);
+        assertEquals("key_trigger_realtime", AutoDisableManager.KEY_TRIGGER_REALTIME);
+        assertEquals("key_boot_count", AutoDisableManager.KEY_BOOT_COUNT);
+        assertEquals("key_prefs_migrated_from_ce", AutoDisableManager.KEY_PREFS_MIGRATED);
+        assertEquals(10, AutoDisableManager.DEFAULT_TIMEOUT_MINUTES);
+        assertArrayEquals(new int[]{1, 5, 10, 15, 30, 60}, AutoDisableManager.TIMEOUT_OPTIONS);
+    }
+
+    @Test
+    public void testWirelessAutoDisableManagerConstants() {
+        assertEquals("usb_debug_prefs", WirelessAutoDisableManager.PREFS_NAME);
+        assertEquals("key_wifi_auto_disable_enabled", WirelessAutoDisableManager.KEY_WIFI_AUTO_DISABLE_ENABLED);
+        assertEquals("key_wifi_timeout_minutes", WirelessAutoDisableManager.KEY_WIFI_TIMEOUT_MINUTES);
+        assertEquals("key_wifi_trigger_realtime", WirelessAutoDisableManager.KEY_WIFI_TRIGGER_REALTIME);
+        assertEquals("key_wifi_boot_count", WirelessAutoDisableManager.KEY_WIFI_BOOT_COUNT);
+        assertEquals(30, WirelessAutoDisableManager.DEFAULT_TIMEOUT_MINUTES);
+        assertArrayEquals(new int[]{5, 15, 30, 60, 120, 240}, WirelessAutoDisableManager.TIMEOUT_OPTIONS);
+    }
 }

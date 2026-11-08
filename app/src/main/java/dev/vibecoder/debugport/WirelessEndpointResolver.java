@@ -38,6 +38,7 @@ public class WirelessEndpointResolver {
     private boolean isDiscovering = false;
     private boolean isResolving = false;
     private int sessionId = 0;
+    private int currentResolveSeq = 0;
     private String activeServiceName = null;
     private final Queue<NsdServiceInfo> pendingResolves = new ArrayDeque<>();
     private final Set<String> retriedServiceNames = new HashSet<>();
@@ -201,6 +202,7 @@ public class WirelessEndpointResolver {
 
     public void stop() {
         sessionId++;
+        currentResolveSeq++;
         mainHandler.removeCallbacksAndMessages(null);
         pendingResolves.clear();
         retriedServiceNames.clear();
@@ -240,8 +242,9 @@ public class WirelessEndpointResolver {
         if (next == null) return;
 
         isResolving = true;
+        final int thisResolveSeq = ++currentResolveSeq;
         final Runnable watchdog = () -> {
-            if (expectedSession == sessionId && isResolving) {
+            if (expectedSession == sessionId && thisResolveSeq == currentResolveSeq && isResolving) {
                 Log.w(TAG, "mDNS resolveService timed out; recovering queue");
                 isResolving = false;
                 drainResolveQueue(expectedSession);
@@ -255,7 +258,7 @@ public class WirelessEndpointResolver {
                 public void onResolveFailed(NsdServiceInfo serviceInfo, int errorCode) {
                     mainHandler.post(() -> {
                         mainHandler.removeCallbacks(watchdog);
-                        if (expectedSession != sessionId) return;
+                        if (expectedSession != sessionId || thisResolveSeq != currentResolveSeq) return;
                         isResolving = false;
                         String svcName = serviceInfo != null ? serviceInfo.getServiceName() : null;
                         if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE
@@ -280,7 +283,7 @@ public class WirelessEndpointResolver {
 
                     mainHandler.post(() -> {
                         mainHandler.removeCallbacks(watchdog);
-                        if (expectedSession != sessionId) return;
+                        if (expectedSession != sessionId || thisResolveSeq != currentResolveSeq) return;
                         isResolving = false;
                         if (isOwnDevice && port > 0) {
                             String ipv4 = AdbSettingsHelper.getWifiIpv4Address(appContext);
@@ -305,8 +308,10 @@ public class WirelessEndpointResolver {
             });
         } catch (Exception e) {
             mainHandler.removeCallbacks(watchdog);
-            isResolving = false;
-            drainResolveQueue(expectedSession);
+            if (thisResolveSeq == currentResolveSeq) {
+                isResolving = false;
+                drainResolveQueue(expectedSession);
+            }
         }
     }
 

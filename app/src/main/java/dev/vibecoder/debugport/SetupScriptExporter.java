@@ -12,6 +12,7 @@ import android.net.Uri;
 import android.os.Environment;
 import android.os.Handler;
 import android.provider.MediaStore;
+import android.util.Log;
 import android.view.View;
 
 import com.google.android.material.snackbar.Snackbar;
@@ -25,6 +26,8 @@ import java.util.concurrent.ExecutorService;
  * into the Downloads directory.
  */
 public final class SetupScriptExporter {
+
+    private static final String TAG = "SetupScriptExporter";
 
     public static final String CMD_GRANT =
             "adb shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS";
@@ -299,7 +302,8 @@ public final class SetupScriptExporter {
                     long id = cursor.getLong(cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID));
                     targetUri = ContentUris.withAppendedId(queryUri, id);
                 }
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                Log.w(TAG, "Failed querying existing file in Downloads: " + fileName, e);
             }
 
             if (targetUri != null) {
@@ -312,13 +316,15 @@ public final class SetupScriptExporter {
                         }
                     }
                 } catch (Exception overwriteFailed) {
+                    Log.d(TAG, "Overwrite in-place failed for " + fileName + ", will attempt insert: " + overwriteFailed.getMessage());
                     targetUri = null;
                 }
             }
 
             try {
                 resolver.delete(queryUri, selection, selectionArgs);
-            } catch (Exception ignored) {
+            } catch (Exception e) {
+                Log.d(TAG, "Could not delete old entry for " + fileName + ": " + e.getMessage());
             }
 
             ContentValues values = new ContentValues();
@@ -340,7 +346,8 @@ public final class SetupScriptExporter {
                 resolver.update(uri, values, null, null);
                 return true;
             }
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to write " + fileName + " to Downloads", e);
         }
         return false;
     }
@@ -351,13 +358,15 @@ public final class SetupScriptExporter {
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             context.startActivity(intent);
         } catch (Exception e) {
+            Log.w(TAG, "DownloadManager.ACTION_VIEW_DOWNLOADS unavailable; attempting document provider fallback", e);
             try {
                 Intent intent = new Intent(Intent.ACTION_VIEW);
                 Uri uri = Uri.parse("content://com.android.externalstorage.documents/document/primary:Download");
                 intent.setDataAndType(uri, "vnd.android.document/directory");
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 context.startActivity(intent);
-            } catch (Exception ignored) {
+            } catch (Exception fallbackErr) {
+                Log.w(TAG, "Fallback document provider view also failed", fallbackErr);
             }
         }
     }
