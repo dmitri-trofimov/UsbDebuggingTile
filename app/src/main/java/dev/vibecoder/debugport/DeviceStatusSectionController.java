@@ -361,7 +361,8 @@ public class DeviceStatusSectionController {
             if (textSectionStatus != null) textSectionStatus.setText(R.string.status_title_ready);
         } else {
             if (badgeAllReady != null) badgeAllReady.setVisibility(View.GONE);
-            if (layoutExportScriptSection != null) layoutExportScriptSection.setVisibility(hasPermission ? View.GONE : View.VISIBLE);
+            boolean needsExport = !hasPermission || blockerState == SamsungBlockerHelper.AUTO_BLOCKER_ACTIVE;
+            if (layoutExportScriptSection != null) layoutExportScriptSection.setVisibility(needsExport ? View.VISIBLE : View.GONE);
             if (textSectionStatus != null) textSectionStatus.setText(R.string.status_title_actions);
         }
     }

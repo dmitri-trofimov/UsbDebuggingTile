@@ -446,7 +446,8 @@ public class WirelessSectionController {
             WirelessAutoDisableManager.executeAutoDisable(context);
             if (listener != null) listener.onStateChanged();
         } else {
-            WirelessAutoDisableManager.updateAutoDisableState(context, true);
+            textWirelessAutoDisableStatus.setText(R.string.session_auto_lock_armed);
+            textWirelessAutoDisableStatus.setTextColor(colorOnSurfaceVariant);
         }
     }
 

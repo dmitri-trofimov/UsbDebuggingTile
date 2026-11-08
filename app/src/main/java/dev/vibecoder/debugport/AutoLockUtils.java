@@ -50,9 +50,15 @@ public final class AutoLockUtils {
      *   < 0 : invalid or clock jump exceeded
      */
     public static int calculateRemainingSeconds(long triggerElapsedRealtime, long maxValidMillis) {
+        return calculateRemainingSeconds(triggerElapsedRealtime, SystemClock.elapsedRealtime(), maxValidMillis);
+    }
+
+    /**
+     * Calculates remaining seconds from an explicit elapsed realtime deadline and current time.
+     */
+    public static int calculateRemainingSeconds(long triggerElapsedRealtime, long nowElapsedRealtime, long maxValidMillis) {
         if (triggerElapsedRealtime <= 0) return -1;
-        long now = SystemClock.elapsedRealtime();
-        long diff = triggerElapsedRealtime - now;
+        long diff = triggerElapsedRealtime - nowElapsedRealtime;
         if (diff > maxValidMillis) {
             return -1;
         }

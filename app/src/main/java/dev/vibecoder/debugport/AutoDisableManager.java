@@ -49,13 +49,14 @@ public class AutoDisableManager {
             synchronized (AutoDisableManager.class) {
                 if (sCachedBootCount == -1) {
                     try {
-                        sCachedBootCount = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+                        sCachedBootCount = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -2);
                     } catch (Exception ignored) {
+                        sCachedBootCount = -2;
                     }
                 }
             }
         }
-        return sCachedBootCount;
+        return sCachedBootCount >= 0 ? sCachedBootCount : -1;
     }
 
     public static Context getSafeContext(Context context) {
@@ -179,11 +180,15 @@ public class AutoDisableManager {
 
     /**
      * Re-evaluates USB auto-lock immediately after device reboot (since AlarmManager clears all alarms on boot).
+     * Preserves active countdowns if already initialized on this boot session (e.g. from LOCKED_BOOT_COMPLETED).
      */
     public static synchronized void onBootCompleted(Context context) {
         sCachedBootCount = -1;
-        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
+        int remaining = getRemainingSeconds(context);
+        if (remaining <= 0) {
+            SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
+        }
         updateAutoDisableState(context);
     }
 

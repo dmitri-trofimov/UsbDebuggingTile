@@ -75,7 +75,9 @@ public class AutoDisableReceiver extends BroadcastReceiver {
                 WirelessAutoDisableManager.cancelNotification(context);
                 Log.i(TAG, "SUCCESS: Wireless Debugging re-enabled from notification action!");
 
-                final Context appContext = context.getApplicationContext();
+                final Context appContext = context.getApplicationContext() != null
+                        ? context.getApplicationContext()
+                        : context;
                 final PendingResult pendingResult = goAsync();
                 new Handler(Looper.getMainLooper()).postDelayed(() -> {
                     try {

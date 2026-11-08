@@ -255,41 +255,6 @@ public final class SetupScriptExporter {
         });
     }
 
-    public static void exportBatchFile(Activity activity, ExecutorService executor, Handler mainHandler,
-                                       String fileName, String content, View anchorView) {
-        if (activity == null) return;
-        View targetView = anchorView != null && anchorView.isAttachedToWindow()
-                ? anchorView
-                : activity.findViewById(android.R.id.content);
-
-        if (targetView != null) {
-            Snackbar.make(targetView, "Exporting " + fileName + "...", Snackbar.LENGTH_SHORT).show();
-        }
-
-        executor.execute(() -> {
-            ContentResolver resolver = activity.getContentResolver();
-            String mimeType = fileName.endsWith(".sh") ? "application/x-sh" : "application/x-bat";
-            boolean success = writeToDownloads(resolver, fileName, mimeType, content);
-
-            mainHandler.post(() -> {
-                if (activity.isFinishing() || activity.isDestroyed()) return;
-                View currentTarget = anchorView != null && anchorView.isAttachedToWindow()
-                        ? anchorView
-                        : activity.findViewById(android.R.id.content);
-                if (currentTarget == null) return;
-
-                if (success) {
-                    Snackbar.make(currentTarget, "Saved " + fileName + " to Downloads", Snackbar.LENGTH_LONG)
-                            .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
-                            .show();
-                } else {
-                    Snackbar.make(currentTarget, "Failed to export " + fileName + " to Downloads", Snackbar.LENGTH_SHORT)
-                            .show();
-                }
-            });
-        });
-    }
-
     private static boolean writeToDownloads(ContentResolver resolver, String fileName, String mimeType, String content) {
         try {
             Uri queryUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI;

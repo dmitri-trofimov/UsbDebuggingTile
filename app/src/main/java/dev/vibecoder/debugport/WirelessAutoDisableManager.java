@@ -116,7 +116,9 @@ public class WirelessAutoDisableManager {
      */
     public static void scheduleEnableVerification(Context context, boolean preferTileCollapse) {
         cancelEnableVerification();
-        final Context appContext = context.getApplicationContext();
+        final Context appContext = context.getApplicationContext() != null
+                ? context.getApplicationContext()
+                : context;
         pendingVerifyRunnable = () -> {
             pendingVerifyRunnable = null;
             if (!AdbSettingsHelper.isWirelessAdbEnabled(appContext)) {
@@ -182,8 +184,11 @@ public class WirelessAutoDisableManager {
     }
 
     public static synchronized void onBootCompleted(Context context) {
-        SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().remove(KEY_WIFI_TRIGGER_REALTIME).remove(KEY_WIFI_BOOT_COUNT).apply();
+        int remaining = getRemainingSeconds(context);
+        if (remaining <= 0) {
+            SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().remove(KEY_WIFI_TRIGGER_REALTIME).remove(KEY_WIFI_BOOT_COUNT).apply();
+        }
         updateAutoDisableState(context, false);
     }
 

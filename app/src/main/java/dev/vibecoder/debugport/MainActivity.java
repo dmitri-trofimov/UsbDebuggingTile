@@ -431,8 +431,9 @@ public class MainActivity extends AppCompatActivity {
         if (!pendingScrollToWireless) return;
         pendingScrollToWireless = false;
         if (nestedScrollView != null && wirelessController != null && wirelessController.getCardWirelessHero() != null) {
+            int offsetPx = Math.round(24 * getResources().getDisplayMetrics().density);
             nestedScrollView.post(() ->
-                    nestedScrollView.smoothScrollTo(0, Math.max(0, wirelessController.getCardWirelessHero().getTop() - 24)));
+                    nestedScrollView.smoothScrollTo(0, Math.max(0, wirelessController.getCardWirelessHero().getTop() - offsetPx)));
         }
     }
 
@@ -661,13 +662,23 @@ public class MainActivity extends AppCompatActivity {
                 getPreferences(Context.MODE_PRIVATE).edit().putBoolean(PREF_KEY_NOTIF_REQUESTED, true).apply();
                 notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS);
             } else {
-                try {
-                    Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
-                    intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
-                    startActivity(intent);
-                } catch (Exception e) {
-                    notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS);
-                }
+                openAppNotificationSettings();
+            }
+        } else {
+            openAppNotificationSettings();
+        }
+    }
+
+    private void openAppNotificationSettings() {
+        try {
+            Intent intent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            intent.putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName());
+            startActivity(intent);
+        } catch (Exception e) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                notificationPermissionLauncher.launch(android.Manifest.permission.POST_NOTIFICATIONS);
+            } else {
+                showSnackbar("Unable to open notification settings");
             }
         }
     }

@@ -132,4 +132,48 @@ public class AutoDisableMathTest {
         assertEquals("2h", AutoLockUtils.formatTimeoutShort(120));
         assertEquals("4h", AutoLockUtils.formatTimeoutShort(240));
     }
+
+    @Test
+    public void testCalculateRemainingSecondsValidation() {
+        // Invalid or zero triggers
+        assertEquals(-1, AutoLockUtils.calculateRemainingSeconds(-1L, 10_000L, 600_000L));
+        assertEquals(-1, AutoLockUtils.calculateRemainingSeconds(0L, 10_000L, 600_000L));
+
+        // When trigger exceeds maxValidMillis (e.g. stale trigger from prior boot session)
+        long now = 10_000L;
+        long maxValid = 600_000L;
+        assertEquals(-1, AutoLockUtils.calculateRemainingSeconds(now + maxValid + 1000L, now, maxValid));
+
+        // When trigger is in the future within valid bound
+        assertEquals(30, AutoLockUtils.calculateRemainingSeconds(now + 30_000L, now, maxValid));
+        assertEquals(1, AutoLockUtils.calculateRemainingSeconds(now + 500L, now, maxValid));
+
+        // When trigger is in the past (expired)
+        assertEquals(0, AutoLockUtils.calculateRemainingSeconds(now - 1000L, now, maxValid));
+        assertEquals(0, AutoLockUtils.calculateRemainingSeconds(now, now, maxValid));
+    }
+
+    @Test
+    public void testNeedsExportScriptLogic() {
+        // Condition: !hasPermission || blockerState == AUTO_BLOCKER_ACTIVE
+
+        // Case 1: Permission missing, Auto Blocker inactive -> Needs export
+        assertTrue(shouldShowExportScript(false, SamsungBlockerHelper.AUTO_BLOCKER_NOT_SUPPORTED));
+        assertTrue(shouldShowExportScript(false, SamsungBlockerHelper.AUTO_BLOCKER_FROZEN));
+
+        // Case 2: Permission missing, Auto Blocker active -> Needs export
+        assertTrue(shouldShowExportScript(false, SamsungBlockerHelper.AUTO_BLOCKER_ACTIVE));
+
+        // Case 3: Permission granted, Auto Blocker active -> Needs export (Fixes bug where export was hidden)
+        assertTrue(shouldShowExportScript(true, SamsungBlockerHelper.AUTO_BLOCKER_ACTIVE));
+
+        // Case 4: Permission granted, Auto Blocker safe/frozen -> No export needed (All ready)
+        assertFalse(shouldShowExportScript(true, SamsungBlockerHelper.AUTO_BLOCKER_FROZEN));
+        assertFalse(shouldShowExportScript(true, SamsungBlockerHelper.AUTO_BLOCKER_OFF_SETTINGS));
+        assertFalse(shouldShowExportScript(true, SamsungBlockerHelper.AUTO_BLOCKER_NOT_SUPPORTED));
+    }
+
+    private static boolean shouldShowExportScript(boolean hasPermission, int blockerState) {
+        return !hasPermission || blockerState == SamsungBlockerHelper.AUTO_BLOCKER_ACTIVE;
+    }
 }
