@@ -1,7 +1,7 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- Base Material 3 Theme -->
-    <style name="Theme.UsbDebugTile" parent="Theme.Material3.DayNight.NoActionBar">
-        <!-- Let Material 3 Dynamic Colors adapt to Samsung One UI color palette -->
+    <style name="Theme.DebugPort" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Let Material 3 Dynamic Colors adapt to system palette -->
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">?attr/colorSurface</item>
         <item name="android:windowLightStatusBar">true</item>

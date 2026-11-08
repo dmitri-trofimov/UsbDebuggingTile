@@ -1,10 +1,8 @@
-package com.antigravity.usbdebugtile;
+package dev.vibecoder.debugport;
 
-import android.Manifest;
+import android.annotation.SuppressLint;
 import android.app.PendingIntent;
-import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
 import android.database.ContentObserver;
 import android.net.Uri;
 import android.os.Build;
@@ -18,12 +16,15 @@ import android.util.Log;
 public class UsbDebugTileService extends TileService {
 
     private static final String TAG = "UsbDebugTileService";
+    private static final int REQ_CODE_USB_TILE_PERM = 202;
+
     private ContentObserver adbObserver;
 
     @Override
     public void onStartListening() {
         super.onStartListening();
         updateTileState();
+        AutoDisableManager.updateAutoDisableState(this);
 
         if (adbObserver == null) {
             adbObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
@@ -55,91 +56,71 @@ public class UsbDebugTileService extends TileService {
         super.onClick();
         Log.d(TAG, "onClick triggered! Checking permission...");
 
-        boolean hasPermission = hasSecureSettingsPermission(this);
-
-        if (!hasPermission) {
+        if (!AdbSettingsHelper.hasSecureSettingsPermission(this)) {
             Log.d(TAG, "Permission missing. Launching MainActivity with permission modal...");
-            openMainActivity(true);
+            openPermissionModal();
             updateTileState();
             return;
         }
 
-        boolean isAdbOn = isAdbEnabled(this);
+        boolean isAdbOn = AdbSettingsHelper.isUsbAdbEnabled(this);
         boolean targetState = !isAdbOn;
 
         try {
-            Settings.Global.putInt(
-                    getContentResolver(),
-                    Settings.Global.ADB_ENABLED,
-                    targetState ? 1 : 0
-            );
+            AdbSettingsHelper.setUsbAdbEnabled(this, targetState);
         } catch (SecurityException e) {
             Log.e(TAG, "SecurityException while toggling ADB", e);
-            openMainActivity(true);
+            openPermissionModal();
         }
 
         updateTileState();
         AutoDisableManager.updateAutoDisableState(this);
     }
 
-    private void openMainActivity(boolean showPermissionModal) {
+    private void openPermissionModal() {
         Intent intent = new Intent(this, MainActivity.class);
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        if (showPermissionModal) {
-            intent.putExtra("SHOW_PERMISSION_MODAL", true);
-        }
+        intent.putExtra("SHOW_PERMISSION_MODAL", true);
 
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 PendingIntent pendingIntent = PendingIntent.getActivity(
                         this,
-                        0,
+                        REQ_CODE_USB_TILE_PERM,
                         intent,
                         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
                 );
                 startActivityAndCollapse(pendingIntent);
             } else {
-                startActivityAndCollapse(intent);
+                startActivityAndCollapseLegacy(intent);
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to startActivityAndCollapse", e);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(intent);
+            AutoDisableManager.showPermissionMissingNotification(this);
         }
     }
 
-    public static boolean hasSecureSettingsPermission(Context context) {
-        return context.checkCallingOrSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
-                == PackageManager.PERMISSION_GRANTED;
-    }
-
-    public static boolean isAdbEnabled(Context context) {
-        return Settings.Global.getInt(
-                context.getContentResolver(),
-                Settings.Global.ADB_ENABLED,
-                0
-        ) == 1;
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    @SuppressWarnings("deprecation")
+    private void startActivityAndCollapseLegacy(Intent intent) {
+        startActivityAndCollapse(intent);
     }
 
     private void updateTileState() {
         Tile tile = getQsTile();
         if (tile == null) return;
 
-        boolean hasPermission = hasSecureSettingsPermission(this);
+        boolean hasPermission = AdbSettingsHelper.hasSecureSettingsPermission(this);
 
         if (!hasPermission) {
             tile.setState(Tile.STATE_UNAVAILABLE);
             tile.setLabel(getString(R.string.tile_label));
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.setSubtitle("Setup required");
-            }
+            tile.setSubtitle("Setup required");
         } else {
-            boolean isAdbOn = isAdbEnabled(this);
+            boolean isAdbOn = AdbSettingsHelper.isUsbAdbEnabled(this);
             tile.setState(isAdbOn ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
             tile.setLabel(getString(R.string.tile_label));
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.setSubtitle(null);
-            }
+            tile.setSubtitle(null);
         }
         tile.updateTile();
     }

@@ -1,22 +1,58 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
 }
 
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+    if (keystorePropsFile.isFile) {
+        keystorePropsFile.inputStream().use { load(it) }
+    }
+}
+
+fun resolveSigningValue(propKey: String, envKey: String): String? =
+    keystoreProps.getProperty(propKey)?.takeIf { it.isNotBlank() }
+        ?: System.getenv(envKey)?.takeIf { it.isNotBlank() }
+
 android {
-    namespace = "com.antigravity.usbdebugtile"
+    namespace = "dev.vibecoder.debugport"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "com.antigravity.usbdebugtile"
-        minSdk = 24
+        applicationId = "dev.vibecoder.debugport"
+        minSdk = 30
         targetSdk = 34
         versionCode = 1
         versionName = "1.0"
     }
 
+    signingConfigs {
+        val storePath = resolveSigningValue("storeFile", "DEBUGPORT_STORE_FILE")
+        val storePass = resolveSigningValue("storePassword", "DEBUGPORT_STORE_PASSWORD")
+        val alias = resolveSigningValue("keyAlias", "DEBUGPORT_KEY_ALIAS")
+        val keyPass = resolveSigningValue("keyPassword", "DEBUGPORT_KEY_PASSWORD")
+        if (storePath != null && storePass != null && alias != null && keyPass != null) {
+            create("release") {
+                storeFile = rootProject.file(storePath)
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
+            }
+        }
+    }
+
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            signingConfigs.findByName("release")?.let {
+                signingConfig = it
+            }
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
     compileOptions {
@@ -29,4 +65,5 @@ dependencies {
     implementation("androidx.core:core:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
+    testImplementation("junit:junit:4.13.2")
 }

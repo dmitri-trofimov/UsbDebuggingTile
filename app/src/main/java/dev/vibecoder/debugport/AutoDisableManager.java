@@ -1,10 +1,9 @@
-package com.antigravity.usbdebugtile;
+package dev.vibecoder.debugport;
 
 import android.app.AlarmManager;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
@@ -13,7 +12,6 @@ import android.os.BatteryManager;
 import android.os.Build;
 import android.os.SystemClock;
 import android.provider.Settings;
-import android.service.quicksettings.TileService;
 import android.util.Log;
 
 import androidx.core.app.NotificationCompat;
@@ -26,14 +24,30 @@ public class AutoDisableManager {
     public static final String KEY_AUTO_DISABLE_ENABLED = "key_auto_disable_enabled";
     public static final String KEY_TIMEOUT_MINUTES = "key_timeout_minutes";
     public static final String KEY_TRIGGER_REALTIME = "key_trigger_realtime";
+    public static final String KEY_BOOT_COUNT = "key_boot_count";
 
-    public static final String ACTION_AUTO_DISABLE = "com.antigravity.usbdebugtile.action.AUTO_DISABLE";
-    public static final String ACTION_RE_ENABLE = "com.antigravity.usbdebugtile.action.RE_ENABLE";
+    public static final String ACTION_AUTO_DISABLE = "dev.vibecoder.debugport.action.AUTO_DISABLE";
+    public static final String ACTION_RE_ENABLE = "dev.vibecoder.debugport.action.RE_ENABLE";
     public static final String CHANNEL_ID_SECURITY = "channel_security_alerts";
     public static final int NOTIFICATION_ID_AUTO_DISABLED = 1001;
 
+    private static final int REQ_CODE_ALARM = 0;
+    private static final int REQ_CODE_RE_ENABLE = 1;
+    private static final int REQ_CODE_OPEN = 101;
+    private static final int REQ_CODE_SETTINGS = 102;
+    private static final int REQ_CODE_PERMISSION = 103;
+
     public static final int DEFAULT_TIMEOUT_MINUTES = 10;
     public static final int[] TIMEOUT_OPTIONS = {1, 5, 10, 15, 30, 60};
+
+    public static Context getSafeContext(Context context) {
+        Context deviceContext = context.createDeviceProtectedStorageContext();
+        try {
+            deviceContext.moveSharedPreferencesFrom(context, PREFS_NAME);
+        } catch (Exception ignored) {
+        }
+        return deviceContext;
+    }
 
     public static int getTimeoutForIndex(int index) {
         if (index < 0) index = 0;
@@ -59,28 +73,39 @@ public class AutoDisableManager {
     }
 
     public static boolean isAutoDisableEnabled(Context context) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         return prefs.getBoolean(KEY_AUTO_DISABLE_ENABLED, false);
     }
 
-    public static void setAutoDisableEnabled(Context context, boolean enabled) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    public static synchronized void setAutoDisableEnabled(Context context, boolean enabled) {
+        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().putBoolean(KEY_AUTO_DISABLE_ENABLED, enabled).apply();
         updateAutoDisableState(context);
     }
 
     public static int getTimeoutMinutes(Context context) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         return prefs.getInt(KEY_TIMEOUT_MINUTES, DEFAULT_TIMEOUT_MINUTES);
     }
 
-    public static void setTimeoutMinutes(Context context, int minutes) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    public static synchronized void setTimeoutMinutes(Context context, int minutes) {
+        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().putInt(KEY_TIMEOUT_MINUTES, minutes).apply();
         // If cable is currently disconnected and ADB is active, restart countdown with new duration
-        if (isAutoDisableEnabled(context) && UsbDebugTileService.isAdbEnabled(context) && !isUsbConnected(context)) {
+        if (isAutoDisableEnabled(context) && AdbSettingsHelper.isUsbAdbEnabled(context) && !isUsbConnected(context)) {
             cancelTimeout(context);
             scheduleTimeout(context, minutes * 60L * 1000L);
+        }
+    }
+
+    /**
+     * Atomically restarts the USB unplug grace countdown back to the configured slider duration.
+     */
+    public static synchronized void resetTimeout(Context context) {
+        if (isAutoDisableEnabled(context) && AdbSettingsHelper.isUsbAdbEnabled(context) && !isUsbConnected(context)) {
+            int mins = getTimeoutMinutes(context);
+            cancelTimeout(context);
+            scheduleTimeout(context, mins * 60L * 1000L);
         }
     }
 
@@ -102,7 +127,7 @@ public class AutoDisableManager {
             Intent batteryIntent = context.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             if (batteryIntent != null) {
                 int plugged = batteryIntent.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1);
-                return plugged == BatteryManager.BATTERY_PLUGGED_USB || plugged == BatteryManager.BATTERY_PLUGGED_AC;
+                return plugged == BatteryManager.BATTERY_PLUGGED_USB;
             }
         } catch (Exception e) {
             Log.w(TAG, "Failed to read BATTERY_CHANGED", e);
@@ -112,15 +137,43 @@ public class AutoDisableManager {
     }
 
     /**
+     * Re-evaluates USB auto-lock immediately after device reboot (since AlarmManager clears all alarms on boot).
+     */
+    public static synchronized void onBootCompleted(Context context) {
+        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
+        updateAutoDisableState(context);
+    }
+
+    private static boolean hasPendingAlarm(Context context) {
+        Intent intent = new Intent(context, AutoDisableReceiver.class);
+        intent.setAction(ACTION_AUTO_DISABLE);
+        intent.setPackage(context.getPackageName());
+        return PendingIntent.getBroadcast(
+                context,
+                REQ_CODE_ALARM,
+                intent,
+                PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
+        ) != null;
+    }
+
+    /**
      * Core state machine: evaluates whether to start a countdown or cancel any pending timeout.
      * Prevents resetting active countdowns if multiple broadcasts arrive while unplugged.
      */
-    public static void updateAutoDisableState(Context context) {
+    public static synchronized void updateAutoDisableState(Context context) {
         boolean enabled = isAutoDisableEnabled(context);
-        boolean isAdbOn = UsbDebugTileService.isAdbEnabled(context);
+        boolean isAdbOn = AdbSettingsHelper.isUsbAdbEnabled(context);
         boolean isConnected = isUsbConnected(context);
 
         Log.d(TAG, "updateAutoDisableState: enabled=" + enabled + ", adb=" + isAdbOn + ", usbConnected=" + isConnected);
+
+        if (isAdbOn) {
+            cancelNotification(context);
+        }
+
+        // Sync foreground monitor service state
+        UsbMonitorService.syncServiceState(context);
 
         if (!enabled || !isAdbOn) {
             cancelTimeout(context);
@@ -141,6 +194,10 @@ public class AutoDisableManager {
                 int timeoutMinutes = getTimeoutMinutes(context);
                 long delayMillis = timeoutMinutes * 60L * 1000L;
                 scheduleTimeout(context, delayMillis);
+            } else if (!hasPendingAlarm(context)) {
+                // Alarm was cleared externally (e.g., reboot before BOOT_COMPLETED); re-arm remaining time
+                Log.i(TAG, "Re-arming missing AlarmManager timer for remaining " + remainingSec + "s");
+                scheduleTimeout(context, remainingSec * 1000L);
             } else {
                 // Countdown is ALREADY running (e.g. 58s remaining), preserve existing timer
                 Log.d(TAG, "Countdown already active (" + remainingSec + "s remaining). Preserving timer.");
@@ -148,37 +205,49 @@ public class AutoDisableManager {
         }
     }
 
-    public static void scheduleTimeout(Context context, long delayMillis) {
+    public static synchronized void scheduleTimeout(Context context, long delayMillis) {
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager == null) return;
 
         long triggerElapsed = SystemClock.elapsedRealtime() + delayMillis;
+        int bootCount = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
 
-        // Persist expected trigger time so UI can render a live countdown
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().putLong(KEY_TRIGGER_REALTIME, triggerElapsed).apply();
+        // Persist expected trigger time and boot count so UI and reboots can track accurately
+        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit()
+                .putLong(KEY_TRIGGER_REALTIME, triggerElapsed)
+                .putInt(KEY_BOOT_COUNT, bootCount)
+                .apply();
 
         Intent intent = new Intent(context, AutoDisableReceiver.class);
         intent.setAction(ACTION_AUTO_DISABLE);
         intent.setPackage(context.getPackageName());
         PendingIntent pendingIntent = PendingIntent.getBroadcast(
                 context,
-                0,
+                REQ_CODE_ALARM,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
         try {
-            // setExactAndAllowWhileIdle works seamlessly with USE_EXACT_ALARM on Android 13+
-            alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pendingIntent);
-            Log.i(TAG, "Scheduled EXACT auto-disable alarm for " + (delayMillis / 1000) + " seconds from now");
+            boolean canScheduleExact = true;
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                canScheduleExact = alarmManager.canScheduleExactAlarms();
+            }
+            if (canScheduleExact) {
+                alarmManager.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pendingIntent);
+                Log.i(TAG, "Scheduled EXACT auto-disable alarm for " + (delayMillis / 1000) + " seconds from now");
+            } else {
+                alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pendingIntent);
+                Log.i(TAG, "Exact alarms not permitted; scheduled setAndAllowWhileIdle for " + (delayMillis / 1000) + "s");
+            }
         } catch (SecurityException e) {
             Log.w(TAG, "Exact alarm permission missing, falling back to setAndAllowWhileIdle", e);
             alarmManager.setAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, triggerElapsed, pendingIntent);
         }
     }
 
-    public static void cancelTimeout(Context context) {
+    public static synchronized void cancelTimeout(Context context) {
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager != null) {
             Intent intent = new Intent(context, AutoDisableReceiver.class);
@@ -186,7 +255,7 @@ public class AutoDisableManager {
             intent.setPackage(context.getPackageName());
             PendingIntent pendingIntent = PendingIntent.getBroadcast(
                     context,
-                    0,
+                    REQ_CODE_ALARM,
                     intent,
                     PendingIntent.FLAG_NO_CREATE | PendingIntent.FLAG_IMMUTABLE
             );
@@ -196,8 +265,8 @@ public class AutoDisableManager {
             }
         }
 
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().remove(KEY_TRIGGER_REALTIME).apply();
+        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
         Log.d(TAG, "Cancelled any pending auto-disable alarm");
     }
 
@@ -208,7 +277,7 @@ public class AutoDisableManager {
     public static synchronized void executeAutoDisable(Context context) {
         boolean enabled = isAutoDisableEnabled(context);
         boolean isConnected = isUsbConnected(context);
-        boolean isAdbOn = UsbDebugTileService.isAdbEnabled(context);
+        boolean isAdbOn = AdbSettingsHelper.isUsbAdbEnabled(context);
 
         Log.d(TAG, "executeAutoDisable: enabled=" + enabled + ", connected=" + isConnected + ", adb=" + isAdbOn);
 
@@ -222,29 +291,18 @@ public class AutoDisableManager {
             return;
         }
 
-        if (!UsbDebugTileService.hasSecureSettingsPermission(context)) {
+        if (!AdbSettingsHelper.hasSecureSettingsPermission(context)) {
             Log.e(TAG, "Cannot auto-disable ADB: WRITE_SECURE_SETTINGS permission missing!");
             return;
         }
 
         try {
-            // Flip ADB off at system level
-            Settings.Global.putInt(
-                    context.getContentResolver(),
-                    Settings.Global.ADB_ENABLED,
-                    0
-            );
+            // Flip ADB off at system level and notify UsbDebugTileService
+            AdbSettingsHelper.setUsbAdbEnabled(context, false);
             Log.i(TAG, "SUCCESS: USB Debugging automatically disabled!");
 
-            // Update Quick Settings Tile
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                TileService.requestListeningState(
-                        context,
-                        new ComponentName(context, UsbDebugTileService.class)
-                );
-            }
-
             cancelTimeout(context);
+            UsbMonitorService.syncServiceState(context);
             showAutoDisabledNotification(context);
 
         } catch (SecurityException e) {
@@ -258,29 +316,47 @@ public class AutoDisableManager {
      *  == 0: countdown has expired
      *  < 0 : no countdown currently scheduled
      */
-    public static int getRemainingSeconds(Context context) {
-        SharedPreferences prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    public static synchronized int getRemainingSeconds(Context context) {
+        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         long triggerElapsed = prefs.getLong(KEY_TRIGGER_REALTIME, 0);
         if (triggerElapsed <= 0) return -1;
 
+        int storedBootCount = prefs.getInt(KEY_BOOT_COUNT, -1);
+        int currentBootCount = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -1);
+        if (storedBootCount != -1 && currentBootCount != -1 && storedBootCount != currentBootCount) {
+            // SystemClock was reset across reboot
+            prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
+            return -1;
+        }
+
         long now = SystemClock.elapsedRealtime();
         long diff = triggerElapsed - now;
+        long maxValidMillis = getTimeoutMinutes(context) * 60L * 1000L + 5_000L;
+        if (diff > maxValidMillis) {
+            prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
+            return -1;
+        }
         if (diff <= 0) return 0;
-        return (int) (diff / 1000);
+        return (int) ((diff + 999L) / 1000L);
+    }
+
+    public static void cancelNotification(Context context) {
+        try {
+            NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID_AUTO_DISABLED);
+        } catch (Exception ignored) {
+        }
     }
 
     public static void createNotificationChannel(Context context) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            NotificationChannel channel = new NotificationChannel(
-                    CHANNEL_ID_SECURITY,
-                    "USB Security Alerts",
-                    NotificationManager.IMPORTANCE_DEFAULT
-            );
-            channel.setDescription("Notifies when USB debugging is automatically disabled for security");
-            NotificationManager nm = context.getSystemService(NotificationManager.class);
-            if (nm != null) {
-                nm.createNotificationChannel(channel);
-            }
+        NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID_SECURITY,
+                "Debugging Security Alerts",
+                NotificationManager.IMPORTANCE_DEFAULT
+        );
+        channel.setDescription("Notifies when USB or Wireless debugging is automatically disabled for security");
+        NotificationManager nm = context.getSystemService(NotificationManager.class);
+        if (nm != null) {
+            nm.createNotificationChannel(channel);
         }
     }
 
@@ -292,7 +368,7 @@ public class AutoDisableManager {
         openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pendingIntent = PendingIntent.getActivity(
                 context,
-                0,
+                REQ_CODE_OPEN,
                 openIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
@@ -303,7 +379,7 @@ public class AutoDisableManager {
         reEnableIntent.setPackage(context.getPackageName());
         PendingIntent pendingReEnable = PendingIntent.getBroadcast(
                 context,
-                1,
+                REQ_CODE_RE_ENABLE,
                 reEnableIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
@@ -319,7 +395,7 @@ public class AutoDisableManager {
         settingsIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pendingSettings = PendingIntent.getActivity(
                 context,
-                2,
+                REQ_CODE_SETTINGS,
                 settingsIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
@@ -347,6 +423,36 @@ public class AutoDisableManager {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_AUTO_DISABLED, builder.build());
         } catch (SecurityException ignored) {
             // Android 13 POST_NOTIFICATIONS permission not granted
+        }
+    }
+
+    public static void showPermissionMissingNotification(Context context) {
+        createNotificationChannel(context);
+
+        Intent openIntent = new Intent(context, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        openIntent.putExtra("SHOW_PERMISSION_MODAL", true);
+        PendingIntent pendingOpen = PendingIntent.getActivity(
+                context,
+                REQ_CODE_PERMISSION,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID_SECURITY)
+                .setSmallIcon(R.drawable.ic_qs_adb)
+                .setContentTitle("Permission Needed to Re-enable")
+                .setContentText("Tap to open DebugPort and grant WRITE_SECURE_SETTINGS.")
+                .setStyle(new NotificationCompat.BigTextStyle()
+                        .bigText("Tap to open DebugPort and grant WRITE_SECURE_SETTINGS."))
+                .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                .setContentIntent(pendingOpen)
+                .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                .setAutoCancel(true);
+
+        try {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID_AUTO_DISABLED, builder.build());
+        } catch (SecurityException ignored) {
         }
     }
 }

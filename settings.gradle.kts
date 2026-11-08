@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "UsbDebuggingTile"
+rootProject.name = "DebugPort"
 include(":app")

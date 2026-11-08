@@ -1,0 +1,108 @@
+package dev.vibecoder.debugport;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class AutoDisableMathTest {
+
+    @Test
+    public void testUsbTimeoutMapping() {
+        assertEquals(1, AutoDisableManager.getTimeoutForIndex(0));
+        assertEquals(5, AutoDisableManager.getTimeoutForIndex(1));
+        assertEquals(10, AutoDisableManager.getTimeoutForIndex(2));
+        assertEquals(15, AutoDisableManager.getTimeoutForIndex(3));
+        assertEquals(30, AutoDisableManager.getTimeoutForIndex(4));
+        assertEquals(60, AutoDisableManager.getTimeoutForIndex(5));
+
+        // Boundary tests
+        assertEquals(1, AutoDisableManager.getTimeoutForIndex(-1));
+        assertEquals(60, AutoDisableManager.getTimeoutForIndex(99));
+    }
+
+    @Test
+    public void testUsbIndexLookup() {
+        assertEquals(0, AutoDisableManager.getIndexForTimeout(1));
+        assertEquals(1, AutoDisableManager.getIndexForTimeout(5));
+        assertEquals(2, AutoDisableManager.getIndexForTimeout(10));
+        assertEquals(3, AutoDisableManager.getIndexForTimeout(15));
+        assertEquals(4, AutoDisableManager.getIndexForTimeout(30));
+        assertEquals(5, AutoDisableManager.getIndexForTimeout(60));
+
+        // Unknown fallback returns default index 2 (10 min)
+        assertEquals(2, AutoDisableManager.getIndexForTimeout(42));
+    }
+
+    @Test
+    public void testUsbTimeoutFormatting() {
+        assertEquals("1 min", AutoDisableManager.formatTimeout(1));
+        assertEquals("10 min", AutoDisableManager.formatTimeout(10));
+        assertEquals("1 hour", AutoDisableManager.formatTimeout(60));
+
+        assertEquals("1m", AutoDisableManager.formatTimeoutShort(1));
+        assertEquals("10m", AutoDisableManager.formatTimeoutShort(10));
+        assertEquals("1h", AutoDisableManager.formatTimeoutShort(60));
+    }
+
+    @Test
+    public void testWirelessTimeoutMapping() {
+        assertEquals(5, WirelessAutoDisableManager.getTimeoutForIndex(0));
+        assertEquals(15, WirelessAutoDisableManager.getTimeoutForIndex(1));
+        assertEquals(30, WirelessAutoDisableManager.getTimeoutForIndex(2));
+        assertEquals(60, WirelessAutoDisableManager.getTimeoutForIndex(3));
+        assertEquals(120, WirelessAutoDisableManager.getTimeoutForIndex(4));
+        assertEquals(240, WirelessAutoDisableManager.getTimeoutForIndex(5));
+
+        // Boundary tests
+        assertEquals(5, WirelessAutoDisableManager.getTimeoutForIndex(-1));
+        assertEquals(240, WirelessAutoDisableManager.getTimeoutForIndex(10));
+    }
+
+    @Test
+    public void testWirelessIndexLookup() {
+        assertEquals(0, WirelessAutoDisableManager.getIndexForTimeout(5));
+        assertEquals(1, WirelessAutoDisableManager.getIndexForTimeout(15));
+        assertEquals(2, WirelessAutoDisableManager.getIndexForTimeout(30));
+        assertEquals(3, WirelessAutoDisableManager.getIndexForTimeout(60));
+        assertEquals(4, WirelessAutoDisableManager.getIndexForTimeout(120));
+        assertEquals(5, WirelessAutoDisableManager.getIndexForTimeout(240));
+
+        // Unknown fallback returns default index 2 (30 min)
+        assertEquals(2, WirelessAutoDisableManager.getIndexForTimeout(999));
+    }
+
+    @Test
+    public void testWirelessTimeoutFormatting() {
+        assertEquals("5 min", WirelessAutoDisableManager.formatTimeout(5));
+        assertEquals("15 min", WirelessAutoDisableManager.formatTimeout(15));
+        assertEquals("30 min", WirelessAutoDisableManager.formatTimeout(30));
+        assertEquals("1 hour", WirelessAutoDisableManager.formatTimeout(60));
+        assertEquals("2 hours", WirelessAutoDisableManager.formatTimeout(120));
+        assertEquals("4 hours", WirelessAutoDisableManager.formatTimeout(240));
+
+        assertEquals("5m", WirelessAutoDisableManager.formatTimeoutShort(5));
+        assertEquals("15m", WirelessAutoDisableManager.formatTimeoutShort(15));
+        assertEquals("30m", WirelessAutoDisableManager.formatTimeoutShort(30));
+        assertEquals("1h", WirelessAutoDisableManager.formatTimeoutShort(60));
+        assertEquals("2h", WirelessAutoDisableManager.formatTimeoutShort(120));
+        assertEquals("4h", WirelessAutoDisableManager.formatTimeoutShort(240));
+    }
+
+    @Test
+    public void testSubsecondCeilingDivision() {
+        // Verification of H2 math: 1ms to 999ms should ceil to 1 second, not truncate to 0
+        long diff1 = 1L;
+        assertEquals(1, (int) ((diff1 + 999L) / 1000L));
+
+        long diff500 = 500L;
+        assertEquals(1, (int) ((diff500 + 999L) / 1000L));
+
+        long diff999 = 999L;
+        assertEquals(1, (int) ((diff999 + 999L) / 1000L));
+
+        long diff1000 = 1000L;
+        assertEquals(1, (int) ((diff1000 + 999L) / 1000L));
+
+        long diff1001 = 1001L;
+        assertEquals(2, (int) ((diff1001 + 999L) / 1000L));
+    }
+}

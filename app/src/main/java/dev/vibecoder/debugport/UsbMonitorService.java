@@ -1,0 +1,184 @@
+package dev.vibecoder.debugport;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ServiceInfo;
+import android.os.Build;
+import android.os.IBinder;
+import android.util.Log;
+
+import androidx.annotation.Nullable;
+import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
+
+/**
+ * Foreground service that dynamically registers kernel USB_STATE and power connect/disconnect
+ * events while USB Debugging and Auto-Lock are active, ensuring instant cable disconnect
+ * detection on Android 8.0+ (API 26+) where manifest broadcast receivers for implicit broadcasts
+ * are blocked by the OS.
+ */
+public class UsbMonitorService extends Service {
+
+    private static final String TAG = "UsbMonitorService";
+    public static final String CHANNEL_ID_MONITOR = "channel_usb_monitor";
+    public static final int NOTIFICATION_ID_MONITOR = 2001;
+    private static final int REQ_CODE_OPEN_APP = 301;
+
+    private boolean isReceiverRegistered = false;
+
+    private final BroadcastReceiver usbStateReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            if (intent == null) return;
+            Log.d(TAG, "Dynamic USB broadcast received: " + intent.getAction());
+            AutoDisableManager.updateAutoDisableState(context);
+            updateNotification();
+        }
+    };
+
+    public static void syncServiceState(Context context) {
+        boolean shouldRun = AdbSettingsHelper.isUsbAdbEnabled(context)
+                && AutoDisableManager.isAutoDisableEnabled(context);
+
+        Intent intent = new Intent(context, UsbMonitorService.class);
+        try {
+            if (shouldRun) {
+                ContextCompat.startForegroundService(context, intent);
+            } else {
+                context.stopService(intent);
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to sync UsbMonitorService state", e);
+        }
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        createNotificationChannel();
+        Notification notification = buildNotification();
+        try {
+            startForeground(
+                    NOTIFICATION_ID_MONITOR,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+            );
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to startForeground", e);
+        }
+
+        registerUsbReceiver();
+    }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (!AdbSettingsHelper.isUsbAdbEnabled(this) || !AutoDisableManager.isAutoDisableEnabled(this)) {
+            stopSelf();
+            return START_NOT_STICKY;
+        }
+
+        updateNotification();
+        return START_STICKY;
+    }
+
+    private void registerUsbReceiver() {
+        if (isReceiverRegistered) return;
+        IntentFilter filter = new IntentFilter();
+        filter.addAction("android.hardware.usb.action.USB_STATE");
+        filter.addAction(Intent.ACTION_POWER_CONNECTED);
+        filter.addAction(Intent.ACTION_POWER_DISCONNECTED);
+
+        try {
+            registerReceiver(usbStateReceiver, filter);
+            isReceiverRegistered = true;
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to register usbStateReceiver", e);
+        }
+    }
+
+    private void unregisterUsbReceiver() {
+        if (!isReceiverRegistered) return;
+        try {
+            unregisterReceiver(usbStateReceiver);
+        } catch (Exception ignored) {
+        }
+        isReceiverRegistered = false;
+    }
+
+    private void createNotificationChannel() {
+        NotificationChannel channel = new NotificationChannel(
+                CHANNEL_ID_MONITOR,
+                "USB Debugging Active",
+                NotificationManager.IMPORTANCE_LOW
+        );
+        channel.setDescription("Monitors USB cable state to automatically close port when unplugged");
+        channel.setShowBadge(false);
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        if (nm != null) {
+            nm.createNotificationChannel(channel);
+        }
+    }
+
+    private Notification buildNotification() {
+        Intent openIntent = new Intent(this, MainActivity.class);
+        openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        PendingIntent pendingOpen = PendingIntent.getActivity(
+                this,
+                REQ_CODE_OPEN_APP,
+                openIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+        );
+
+        boolean isConnected = AutoDisableManager.isUsbConnected(this);
+        int remainingSec = AutoDisableManager.getRemainingSeconds(this);
+
+        String subtitle;
+        if (isConnected) {
+            subtitle = "USB cable connected • Port actively in use";
+        } else if (remainingSec > 0) {
+            subtitle = "Unplugged • Auto-disabling in " + (remainingSec >= 60 ? (remainingSec / 60) + "m" : remainingSec + "s");
+        } else {
+            subtitle = "Monitoring physical USB port";
+        }
+
+        return new NotificationCompat.Builder(this, CHANNEL_ID_MONITOR)
+                .setSmallIcon(R.drawable.ic_qs_adb)
+                .setContentTitle("USB Debugging Active")
+                .setContentText(subtitle)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setContentIntent(pendingOpen)
+                .setOngoing(true)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .build();
+    }
+
+    private void updateNotification() {
+        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        if (nm != null) {
+            try {
+                nm.notify(NOTIFICATION_ID_MONITOR, buildNotification());
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    @Override
+    public void onDestroy() {
+        unregisterUsbReceiver();
+        super.onDestroy();
+    }
+
+    @Nullable
+    @Override
+    public IBinder onBind(Intent intent) {
+        return null;
+    }
+}

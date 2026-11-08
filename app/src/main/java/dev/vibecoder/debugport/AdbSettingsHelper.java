@@ -1,0 +1,253 @@
+package dev.vibecoder.debugport;
+
+import android.Manifest;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.service.quicksettings.TileService;
+
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.util.Collections;
+import java.util.Enumeration;
+
+public final class AdbSettingsHelper {
+
+    public static final String SETTING_ADB_WIFI_ENABLED = "adb_wifi_enabled";
+
+    private AdbSettingsHelper() {
+    }
+
+    public static boolean hasSecureSettingsPermission(Context context) {
+        return context.checkCallingOrSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static boolean isUsbAdbEnabled(Context context) {
+        return Settings.Global.getInt(
+                context.getContentResolver(),
+                Settings.Global.ADB_ENABLED,
+                0
+        ) == 1;
+    }
+
+    public static void setUsbAdbEnabled(Context context, boolean enabled) throws SecurityException {
+        Settings.Global.putInt(
+                context.getContentResolver(),
+                Settings.Global.ADB_ENABLED,
+                enabled ? 1 : 0
+        );
+        if (enabled) {
+            AutoDisableManager.cancelNotification(context);
+        }
+        requestUsbTileUpdate(context);
+    }
+
+    public static void requestUsbTileUpdate(Context context) {
+        TileService.requestListeningState(
+                context,
+                new ComponentName(context, UsbDebugTileService.class)
+        );
+    }
+
+    public static boolean isWirelessAdbSupported() {
+        return true;
+    }
+
+    public static boolean isWirelessAdbEnabled(Context context) {
+        if (!isWirelessAdbSupported()) return false;
+        return Settings.Global.getInt(
+                context.getContentResolver(),
+                SETTING_ADB_WIFI_ENABLED,
+                0
+        ) == 1;
+    }
+
+    public static void setWirelessAdbEnabled(Context context, boolean enabled) throws SecurityException {
+        if (!isWirelessAdbSupported()) return;
+        Settings.Global.putInt(
+                context.getContentResolver(),
+                SETTING_ADB_WIFI_ENABLED,
+                enabled ? 1 : 0
+        );
+        if (enabled) {
+            WirelessAutoDisableManager.cancelNotification(context);
+        }
+        requestWirelessTileUpdate(context);
+    }
+
+    public static void requestWirelessTileUpdate(Context context) {
+        TileService.requestListeningState(
+                context,
+                new ComponentName(context, WirelessDebugTileService.class)
+        );
+    }
+
+    /**
+     * Checks all active networks for TRANSPORT_WIFI (excluding VPN tunnels) so local-only developer routers
+     * without upstream internet are still properly recognized even when mobile data is active.
+     */
+    public static boolean isWifiConnected(Context context) {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return false;
+            Network[] networks = cm.getAllNetworks();
+            if (networks != null) {
+                for (Network network : networks) {
+                    NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+                    if (caps != null
+                            && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                            && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                        return true;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    public static String getWifiIpv4Address(Context context) {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return null;
+            Network[] networks = cm.getAllNetworks();
+            if (networks != null) {
+                for (Network network : networks) {
+                    NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+                    if (caps != null
+                            && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                            && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                        LinkProperties lp = cm.getLinkProperties(network);
+                        if (lp != null) {
+                            for (LinkAddress la : lp.getLinkAddresses()) {
+                                InetAddress addr = la.getAddress();
+                                if (addr instanceof Inet4Address && !addr.isLoopbackAddress()) {
+                                    return addr.getHostAddress();
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
+    public static boolean isOwnDeviceAddress(Context context, InetAddress candidate) {
+        if (candidate == null) return false;
+        if (candidate.isLoopbackAddress()) return true;
+
+        String candidateHost = candidate.getHostAddress();
+        String wifiIpv4 = getWifiIpv4Address(context);
+        if (wifiIpv4 != null && wifiIpv4.equals(candidateHost)) {
+            return true;
+        }
+
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm != null) {
+                for (Network network : cm.getAllNetworks()) {
+                    NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+                    if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                        LinkProperties lp = cm.getLinkProperties(network);
+                        if (lp != null) {
+                            for (LinkAddress la : lp.getLinkAddresses()) {
+                                if (candidate.equals(la.getAddress())) {
+                                    return true;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        try {
+            Enumeration<NetworkInterface> interfaces = NetworkInterface.getNetworkInterfaces();
+            if (interfaces != null) {
+                for (NetworkInterface nif : Collections.list(interfaces)) {
+                    for (InetAddress addr : Collections.list(nif.getInetAddresses())) {
+                        if (candidate.equals(addr)) {
+                            return true;
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return false;
+    }
+
+    public static void openWirelessDebuggingSettings(Context context) {
+        // 1. Direct jump into WirelessDebuggingFragment via Android 12+ QS_TILE_PREFERENCES gateway.
+        // Samsung One UI uses AdbWirelessDebuggingDevelopmentTile; Pixel/AOSP uses DevelopmentTiles$WirelessDebugging.
+        String[] candidateTiles = new String[]{
+                "com.android.settings.development.qstile.AdbWirelessDebuggingDevelopmentTile",
+                "com.android.settings.development.qstile.DevelopmentTiles$WirelessDebugging"
+        };
+
+        PackageManager pm = context.getPackageManager();
+        for (String tileClass : candidateTiles) {
+            ComponentName tileCn = new ComponentName("com.android.settings", tileClass);
+            try {
+                pm.getServiceInfo(tileCn, PackageManager.MATCH_DISABLED_COMPONENTS);
+                Intent directIntent = new Intent(TileService.ACTION_QS_TILE_PREFERENCES);
+                directIntent.setPackage("com.android.settings");
+                directIntent.putExtra(Intent.EXTRA_COMPONENT_NAME, tileCn);
+                directIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                context.startActivity(directIntent);
+                return;
+            } catch (Exception ignored) {
+            }
+        }
+
+        // 2. Fallback (Android 11 or custom OEM Settings): highlight row inside Developer Options
+        try {
+            Intent intent = new Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            intent.putExtra(":settings:fragment_args_key", "toggle_adb_wireless");
+            Bundle bundle = new Bundle();
+            bundle.putString(":settings:fragment_args_key", "toggle_adb_wireless");
+            intent.putExtra(":settings:show_fragment_args", bundle);
+            context.startActivity(intent);
+            return;
+        } catch (Exception ignored) {
+        }
+
+        try {
+            Intent fallback = new Intent(Settings.ACTION_SETTINGS);
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(fallback);
+        } catch (Exception ignored) {
+        }
+    }
+
+    public static void openWifiSettings(Context context) {
+        try {
+            Intent panelIntent = new Intent(Settings.Panel.ACTION_WIFI);
+            panelIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(panelIntent);
+            return;
+        } catch (Exception ignored) {
+        }
+        try {
+            Intent wifiIntent = new Intent(Settings.ACTION_WIFI_SETTINGS);
+            wifiIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            context.startActivity(wifiIntent);
+        } catch (Exception ignored) {
+        }
+    }
+}

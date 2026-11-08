@@ -1,18 +1,60 @@
 $ErrorActionPreference = "Stop"
-Write-Host "Waiting for device to connect and be authorized..."
-adb wait-for-device
-Write-Host "Device detected! Checking authorization..."
-$state = adb get-state
+
+# Locate adb
+$adbCmd = "adb"
+if (-not (Get-Command "adb" -ErrorAction SilentlyContinue)) {
+    $fallbackAdb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
+    if (Test-Path $fallbackAdb) {
+        $adbCmd = $fallbackAdb
+    } else {
+        Write-Error "adb could not be found in PATH or in $env:LOCALAPPDATA\Android\Sdk\platform-tools\. Please install Android SDK platform-tools."
+        exit 1
+    }
+}
+
+Write-Host "Waiting for physical USB device via $adbCmd..."
+& $adbCmd -d wait-for-device
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Failed waiting for device via adb"
+    exit 1
+}
+
+$state = & $adbCmd -d get-state 2>$null
 Write-Host "Device state: $state"
+if ($state -notmatch "device") {
+    Write-Error "Device is not in 'device' state (may need RSA authorization on phone screen)."
+    exit 1
+}
 
-Write-Host "1. Freezing Samsung Auto Blocker..."
-adb shell pm disable-user --user 0 com.samsung.android.rampart
+$rampartPath = & $adbCmd -d shell pm path com.samsung.android.rampart 2>$null
+if ($rampartPath -match "package:") {
+    Write-Host "1. Freezing Samsung Auto Blocker..."
+    & $adbCmd -d shell pm disable-user --user 0 com.samsung.android.rampart
+} else {
+    Write-Host "1. Samsung Auto Blocker not present on this device (skipping)..."
+}
 
-Write-Host "2. Installing USB Debugging APK..."
 $apkPath = "$PSScriptRoot\app\build\outputs\apk\debug\app-debug.apk"
-adb install -r $apkPath
+if (-not (Test-Path $apkPath)) {
+    Write-Error "Debug APK not found at $apkPath. Please run './gradlew assembleDebug' first."
+    exit 1
+}
+
+Write-Host "2. Installing DebugPort APK..."
+& $adbCmd -d install -r $apkPath
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Failed to install APK"
+    exit 1
+}
 
 Write-Host "3. Granting WRITE_SECURE_SETTINGS permission..."
-adb shell pm grant com.antigravity.usbdebugtile android.permission.WRITE_SECURE_SETTINGS
+& $adbCmd -d shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS
+if ($LASTEXITCODE -ne 0) {
+    Write-Error "Failed to grant WRITE_SECURE_SETTINGS permission"
+    exit 1
+}
 
+Write-Host "============================================================"
 Write-Host "Setup completed successfully!"
+Write-Host "DebugPort is now authorized for 1-tap USB and Wireless toggling."
+Write-Host "============================================================"

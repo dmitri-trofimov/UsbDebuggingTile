@@ -1,18 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item>
-        <shape android:shape="rectangle">
-            <corners android:radius="24dp" />
-            <gradient
-                android:angle="315"
-                android:startColor="#2563EB"
-                android:endColor="#1D4ED8"
-                android:type="linear" />
-        </shape>
-    </item>
-    <item
-        android:width="44dp"
-        android:height="44dp"
-        android:gravity="center"
-        android:drawable="@drawable/ic_qs_adb" />
-</layer-list>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background" />
+    <foreground android:drawable="@drawable/ic_launcher_foreground" />
+    <monochrome android:drawable="@drawable/ic_launcher_monochrome" />
+</adaptive-icon>

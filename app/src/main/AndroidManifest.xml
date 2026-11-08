@@ -1,18 +1,36 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
-    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+
+    <queries>
+        <package android:name="com.android.settings" />
+        <package android:name="com.samsung.android.rampart" />
+    </queries>
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:usesCleartextTraffic="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="true"
-        android:theme="@style/Theme.UsbDebugTile">
+        android:theme="@style/Theme.DebugPort"
+        tools:targetApi="s">
 
         <!-- Launcher & Preferences Activity: Shows status, guides setup, and handles tile long-press -->
         <activity
@@ -28,7 +46,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Quick Settings Tile -->
+        <!-- Quick Settings Tile: USB Debugging -->
         <service
             android:name=".UsbDebugTileService"
             android:icon="@drawable/ic_qs_adb"
@@ -40,26 +58,48 @@
             </intent-filter>
         </service>
 
-        <!-- Receiver for physical cable connect/disconnect events -->
-        <receiver
-            android:name=".UsbReceiver"
+        <!-- Quick Settings Tile: Wireless Debugging -->
+        <service
+            android:name=".WirelessDebugTileService"
+            android:icon="@drawable/ic_qs_wireless_adb"
+            android:label="@string/wireless_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">
             <intent-filter>
-                <action android:name="android.intent.action.ACTION_POWER_CONNECTED" />
-                <action android:name="android.intent.action.ACTION_POWER_DISCONNECTED" />
-                <action android:name="android.hardware.usb.action.USB_STATE" />
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Receiver for boot recovery events (direct boot aware) -->
+        <receiver
+            android:name=".UsbReceiver"
+            android:directBootAware="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
 
-        <!-- Receiver for auto-disable alarm trigger and notification actions -->
+        <!-- Receiver for auto-disable alarm trigger and notification actions (internal PendingIntents only) -->
         <receiver
             android:name=".AutoDisableReceiver"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="com.antigravity.usbdebugtile.action.AUTO_DISABLE" />
-                <action android:name="com.antigravity.usbdebugtile.action.RE_ENABLE" />
-            </intent-filter>
-        </receiver>
+            android:directBootAware="true"
+            android:exported="false" />
+
+        <!-- Foreground service for monitoring physical USB cable disconnect in background -->
+        <service
+            android:name=".UsbMonitorService"
+            android:foregroundServiceType="connectedDevice"
+            android:exported="false" />
+
+        <!-- ADB-only CLI control endpoint for resetting timers & querying status via `adb shell content call` -->
+        <provider
+            android:name=".AdbControlProvider"
+            android:authorities="dev.vibecoder.debugport"
+            android:permission="android.permission.DUMP"
+            android:exported="true" />
 
     </application>
 </manifest>

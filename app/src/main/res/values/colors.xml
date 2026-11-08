@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Option D Semantic Hues (Light Theme M3 HCT Tonal Pairs) -->
+
+    <!-- USB-3.0 Cobalt Blue -->
+    <color name="usb_accent">#2B5EA7</color>
+    <color name="on_usb_accent">#FFFFFF</color>
+    <color name="usb_accent_container">#D6E3FF</color>
+    <color name="on_usb_accent_container">#001B3E</color>
+
+    <!-- RF Spectrum Indigo-Violet -->
+    <color name="wireless_accent">#6750A4</color>
+    <color name="on_wireless_accent">#FFFFFF</color>
+    <color name="wireless_accent_container">#EADDFF</color>
+    <color name="on_wireless_accent_container">#21005D</color>
+</resources>

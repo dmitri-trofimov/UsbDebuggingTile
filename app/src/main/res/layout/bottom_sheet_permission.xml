@@ -5,8 +5,7 @@
     android:layout_height="wrap_content"
     android:orientation="vertical"
     android:paddingHorizontal="24dp"
-    android:paddingBottom="36dp"
-    android:background="?attr/colorSurface">
+    android:paddingBottom="36dp">
 
     <!-- M3 Drag Handle -->
     <com.google.android.material.bottomsheet.BottomSheetDragHandleView
@@ -120,7 +119,7 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="adb shell pm grant com.antigravity.usbdebugtile android.permission.WRITE_SECURE_SETTINGS"
+                android:text="adb shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS"
                 android:fontFamily="monospace"
                 android:textAppearance="?attr/textAppearanceBodySmall"
                 android:textColor="?attr/colorOnSurface"
@@ -137,16 +136,16 @@
 
                 <LinearLayout
                     android:layout_width="wrap_content"
-                    android:layout_height="38dp"
+                    android:layout_height="42dp"
                     android:orientation="horizontal"
                     android:gravity="center_vertical"
                     android:paddingHorizontal="4dp">
 
                     <ImageView
                         android:id="@+id/btnSheetCopy"
-                        android:layout_width="34dp"
-                        android:layout_height="34dp"
-                        android:padding="7dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:padding="8dp"
                         android:src="@drawable/ic_content_copy"
                         app:tint="?attr/colorOnSurfaceVariant"
                         android:background="?attr/selectableItemBackgroundBorderless"
@@ -156,15 +155,15 @@
 
                     <View
                         android:layout_width="1dp"
-                        android:layout_height="16dp"
+                        android:layout_height="18dp"
                         android:background="?attr/colorOutlineVariant"
                         android:layout_marginHorizontal="2dp" />
 
                     <ImageView
                         android:id="@+id/btnSheetShare"
-                        android:layout_width="34dp"
-                        android:layout_height="34dp"
-                        android:padding="7dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:padding="8dp"
                         android:src="@drawable/ic_share"
                         app:tint="?attr/colorOnSurfaceVariant"
                         android:background="?attr/selectableItemBackgroundBorderless"
@@ -174,15 +173,15 @@
 
                     <View
                         android:layout_width="1dp"
-                        android:layout_height="16dp"
+                        android:layout_height="18dp"
                         android:background="?attr/colorOutlineVariant"
                         android:layout_marginHorizontal="2dp" />
 
                     <ImageView
                         android:id="@+id/btnSheetHelp"
-                        android:layout_width="34dp"
-                        android:layout_height="34dp"
-                        android:padding="7dp"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:padding="8dp"
                         android:src="@drawable/ic_help_outline"
                         app:tint="?attr/colorOnSurfaceVariant"
                         android:background="?attr/selectableItemBackgroundBorderless"

@@ -12,3 +12,6 @@
 *.apk
 *.aab
 output-metadata.json
+keystore.properties
+*.jks
+*.keystore
