@@ -69,7 +69,7 @@ public class WirelessEndpointResolver {
 
     public void start() {
         if (isDiscovering) {
-            String currentIp = AdbSettingsHelper.getWifiIpv4Address(appContext);
+            String currentIp = AdbSettingsHelper.getWifiIpAddress(appContext);
             if (currentIp != null && !currentIp.equals(lastResolvedIp)) {
                 stop();
                 mainHandler.postDelayed(this::start, 300);
@@ -87,8 +87,8 @@ public class WirelessEndpointResolver {
         final int currentSession = ++sessionId;
         discoveryRetryCount = 0;
 
-        // Report current Wi-Fi IPv4 immediately (plus cached port if still valid for same IP)
-        String currentIp = AdbSettingsHelper.getWifiIpv4Address(appContext);
+        // Report current Wi-Fi IP immediately (plus cached port if still valid for same IP)
+        String currentIp = AdbSettingsHelper.getWifiIpAddress(appContext);
         if (currentIp != null) {
             if (!currentIp.equals(lastResolvedIp)) {
                 lastResolvedPort = -1;
@@ -198,7 +198,7 @@ public class WirelessEndpointResolver {
                     if (lostName != null && lostName.equals(activeServiceName)) {
                         activeServiceName = null;
                         lastResolvedPort = -1;
-                        String ip = AdbSettingsHelper.getWifiIpv4Address(appContext);
+                        String ip = AdbSettingsHelper.getWifiIpAddress(appContext);
                         notifyEndpoint(ip, -1);
                     }
                 });

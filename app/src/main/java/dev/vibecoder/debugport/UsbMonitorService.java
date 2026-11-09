@@ -92,13 +92,12 @@ public class UsbMonitorService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (!AdbSettingsHelper.isUsbAdbEnabled(this) || !AutoDisableManager.isAutoDisableEnabled(this)) {
+        if (!isServiceRunning || !AdbSettingsHelper.isUsbAdbEnabled(this) || !AutoDisableManager.isAutoDisableEnabled(this)) {
             isServiceRunning = false;
             stopSelf();
             return START_NOT_STICKY;
         }
 
-        isServiceRunning = true;
         updateNotification();
         return START_STICKY;
     }

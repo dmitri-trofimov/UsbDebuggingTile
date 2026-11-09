@@ -366,6 +366,7 @@ public class WirelessSectionController {
             textWirelessEndpointSub.setText(R.string.wireless_endpoint_check_wifi);
             return;
         }
+        ip = AutoLockUtils.formatHostAddress(ip);
 
         if (currentWifiPort > 0) {
             String endpoint = ip + ":" + currentWifiPort;

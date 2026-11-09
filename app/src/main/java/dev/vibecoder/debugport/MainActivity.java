@@ -463,11 +463,13 @@ public class MainActivity extends AppCompatActivity {
                     wirelessAdbObserver
             );
         }
-        getContentResolver().registerContentObserver(
-                Settings.Secure.getUriFor(SamsungBlockerHelper.SETTING_RAMPART_MAIN_SWITCH),
-                false,
-                autoBlockerObserver
-        );
+        if (SamsungBlockerHelper.isAutoBlockerSupported(this)) {
+            getContentResolver().registerContentObserver(
+                    Settings.Secure.getUriFor(SamsungBlockerHelper.SETTING_RAMPART_MAIN_SWITCH),
+                    false,
+                    autoBlockerObserver
+            );
+        }
 
         IntentFilter filter = new IntentFilter();
         filter.addAction(Intent.ACTION_POWER_CONNECTED);
@@ -509,6 +511,10 @@ public class MainActivity extends AppCompatActivity {
             infoDialog.dismiss();
         }
         infoDialog = null;
+        if (endpointResolver != null) {
+            endpointResolver.stop();
+        }
+        unregisterWifiCallback();
         super.onDestroy();
     }
 
@@ -571,7 +577,7 @@ public class MainActivity extends AppCompatActivity {
     private void syncEndpointDiscovery() {
         if (endpointResolver == null) return;
         if (AdbSettingsHelper.isWirelessAdbEnabled(this) && AdbSettingsHelper.isWifiConnected(this)) {
-            String currentWifiIp = AdbSettingsHelper.getWifiIpv4Address(this);
+            String currentWifiIp = AdbSettingsHelper.getWifiIpAddress(this);
             int cachedPort = WirelessEndpointResolver.getCachedPort();
             int currentWifiPort = -1;
             if (cachedPort > 0 && currentWifiIp != null && currentWifiIp.equals(WirelessEndpointResolver.getCachedIp())) {
@@ -584,7 +590,7 @@ public class MainActivity extends AppCompatActivity {
         } else {
             endpointResolver.stop();
             if (wirelessController != null) {
-                wirelessController.setEndpoint(AdbSettingsHelper.getWifiIpv4Address(this), -1);
+                wirelessController.setEndpoint(AdbSettingsHelper.getWifiIpAddress(this), -1);
             }
         }
     }
