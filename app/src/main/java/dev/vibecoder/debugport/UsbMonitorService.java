@@ -32,8 +32,8 @@ public class UsbMonitorService extends Service {
     private static final int REQ_CODE_OPEN_APP = 301;
 
     private static volatile boolean isServiceRunning = false;
+    private static volatile String lastPostedSubtitle = null;
     private boolean isReceiverRegistered = false;
-    private String lastPostedSubtitle = null;
 
     public static boolean isRunning() {
         return isServiceRunning;
@@ -72,7 +72,7 @@ public class UsbMonitorService extends Service {
     public void onCreate() {
         super.onCreate();
         createNotificationChannel();
-        Notification notification = buildNotification();
+        Notification notification = buildNotification(this, resolveCurrentSubtitle(this));
         try {
             startForeground(
                     NOTIFICATION_ID_MONITOR,
@@ -141,9 +141,9 @@ public class UsbMonitorService extends Service {
         }
     }
 
-    private String resolveCurrentSubtitle() {
-        boolean isConnected = AutoDisableManager.isUsbConnected(this);
-        int remainingSec = AutoDisableManager.getRemainingSeconds(this);
+    private static String resolveCurrentSubtitle(Context context) {
+        boolean isConnected = AutoDisableManager.isUsbConnected(context);
+        int remainingSec = AutoDisableManager.getRemainingSeconds(context);
 
         if (isConnected) {
             return "USB cable connected • Port actively in use";
@@ -154,20 +154,19 @@ public class UsbMonitorService extends Service {
         }
     }
 
-    private Notification buildNotification() {
-        Intent openIntent = new Intent(this, MainActivity.class);
+    private static Notification buildNotification(Context context, String subtitle) {
+        Intent openIntent = new Intent(context, MainActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
         PendingIntent pendingOpen = PendingIntent.getActivity(
-                this,
+                context,
                 REQ_CODE_OPEN_APP,
                 openIntent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        String subtitle = resolveCurrentSubtitle();
         lastPostedSubtitle = subtitle;
 
-        return new NotificationCompat.Builder(this, CHANNEL_ID_MONITOR)
+        return new NotificationCompat.Builder(context, CHANNEL_ID_MONITOR)
                 .setSmallIcon(R.drawable.ic_qs_adb)
                 .setContentTitle("USB Debugging Active")
                 .setContentText(subtitle)
@@ -179,18 +178,25 @@ public class UsbMonitorService extends Service {
                 .build();
     }
 
-    private void updateNotification() {
-        String currentSubtitle = resolveCurrentSubtitle();
+    public static void updateNotificationIfRunning(Context context) {
+        if (!isServiceRunning || context == null) {
+            return;
+        }
+        String currentSubtitle = resolveCurrentSubtitle(context);
         if (currentSubtitle.equals(lastPostedSubtitle)) {
             return;
         }
-        NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+        NotificationManager nm = (NotificationManager) context.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             try {
-                nm.notify(NOTIFICATION_ID_MONITOR, buildNotification());
+                nm.notify(NOTIFICATION_ID_MONITOR, buildNotification(context, currentSubtitle));
             } catch (Exception ignored) {
             }
         }
+    }
+
+    private void updateNotification() {
+        updateNotificationIfRunning(this);
     }
 
     @Override

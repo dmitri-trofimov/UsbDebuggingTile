@@ -130,6 +130,7 @@ public class AutoDisableManager {
             cancelTimeout(context);
             scheduleTimeout(context, minutes * 60L * 1000L);
         }
+        UsbMonitorService.updateNotificationIfRunning(context);
     }
 
     /**
@@ -141,6 +142,7 @@ public class AutoDisableManager {
             cancelTimeout(context);
             scheduleTimeout(context, mins * 60L * 1000L);
         }
+        UsbMonitorService.updateNotificationIfRunning(context);
     }
 
     /**

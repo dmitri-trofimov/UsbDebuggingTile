@@ -90,6 +90,21 @@ public class SetupAndBlockerTest {
         assertTrue(validTargets.contains("usb"));
         assertTrue(validTargets.contains("all"));
         assertTrue(validTargets.contains("both"));
+
+        // Verify target resolution from arg and extras
+        assertEquals("usb", AdbControlProvider.resolveTarget("usb", null));
+        assertEquals("wireless", AdbControlProvider.resolveTarget("wireless", null));
+        assertEquals("all", AdbControlProvider.resolveTarget("all", null));
+        assertNull(AdbControlProvider.resolveTarget(null, null));
+        assertNull(AdbControlProvider.resolveTarget("  ", null));
+
+        // Verify extras precedence and fallbacks
+        assertEquals("usb", AdbControlProvider.resolveTarget(null, "usb", null));
+        assertEquals("wireless", AdbControlProvider.resolveTarget(null, null, "wireless"));
+        assertEquals("usb", AdbControlProvider.resolveTarget("usb", "wireless", "all"));
+        assertEquals("targetVal", AdbControlProvider.resolveTarget(null, "targetVal", "argVal"));
+        assertEquals("argVal", AdbControlProvider.resolveTarget(null, "   ", "argVal"));
+        assertNull(AdbControlProvider.resolveTarget(null, "", "   "));
     }
 
     @Test

@@ -83,7 +83,7 @@ public class AdbControlProvider extends ContentProvider {
             case "reset":
             case "heartbeat":
             case "keepalive":
-                return handleReset(context, arg, result);
+                return handleReset(context, arg, extras, result);
 
             case "status":
                 return handleStatus(context, result);
@@ -95,10 +95,38 @@ public class AdbControlProvider extends ContentProvider {
         }
     }
 
-    private Bundle handleReset(Context context, @Nullable String arg, Bundle result) {
-        String target = (arg == null || arg.trim().isEmpty())
+    static String resolveTarget(@Nullable String arg, @Nullable Bundle extras) {
+        String extraTarget = null;
+        String extraArg = null;
+        if (extras != null) {
+            if (extras.containsKey("target")) {
+                extraTarget = extras.getString("target");
+            }
+            if (extras.containsKey("arg")) {
+                extraArg = extras.getString("arg");
+            }
+        }
+        return resolveTarget(arg, extraTarget, extraArg);
+    }
+
+    static String resolveTarget(@Nullable String arg, @Nullable String extraTarget, @Nullable String extraArg) {
+        if (arg != null && !arg.trim().isEmpty()) {
+            return arg.trim();
+        }
+        if (extraTarget != null && !extraTarget.trim().isEmpty()) {
+            return extraTarget.trim();
+        }
+        if (extraArg != null && !extraArg.trim().isEmpty()) {
+            return extraArg.trim();
+        }
+        return null;
+    }
+
+    private Bundle handleReset(Context context, @Nullable String arg, @Nullable Bundle extras, Bundle result) {
+        String resolved = resolveTarget(arg, extras);
+        String target = (resolved == null || resolved.isEmpty())
                 ? "wireless"
-                : arg.trim().toLowerCase(Locale.US);
+                : resolved.toLowerCase(Locale.US);
 
         switch (target) {
             case "usb":
@@ -115,7 +143,7 @@ public class AdbControlProvider extends ContentProvider {
             default:
                 result.putBoolean("ok", false);
                 result.putString("error",
-                        "Unknown target '" + arg + "'. Expected 'wireless', 'usb', or 'all'.");
+                        "Unknown target '" + (resolved != null ? resolved : arg) + "'. Expected 'wireless', 'usb', or 'all'.");
                 return result;
         }
     }

@@ -97,7 +97,7 @@ public final class DebugPortDialogHelper {
 
         String deviceModel = (Build.MODEL != null && !Build.MODEL.trim().isEmpty())
                 ? TextUtils.htmlEncode(Build.MODEL.trim())
-                : "Your Phone";
+                : "phone";
         String scriptName = samsungBlocker ? "setup_debugport" : "grant_permission";
         String actionsHtml = samsungBlocker
                 ? "1. Disables Samsung Auto Blocker (com.samsung.android.rampart)<br>" +
@@ -114,7 +114,7 @@ public final class DebugPortDialogHelper {
                 actionsHtml +
                 "<b>How to use it</b><br>" +
                 "1. Tap export to save both scripts into Downloads.<br>" +
-                "2. Connect your phone to your computer via USB.<br>" +
+                "2. Connect your " + deviceModel + " to your computer via USB.<br>" +
                 "3. <b>Windows:</b> Double-click <tt>" + scriptName + ".bat</tt>.<br>" +
                 "4. <b>macOS / Linux:</b> Run <tt>bash " + scriptName + ".sh</tt>.<br><br>" +
                 "<b>Safety</b><br>" +
