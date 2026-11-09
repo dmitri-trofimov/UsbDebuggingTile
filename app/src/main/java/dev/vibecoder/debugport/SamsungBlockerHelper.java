@@ -30,7 +30,8 @@ public final class SamsungBlockerHelper {
     public static int getAutoBlockerState(Context context) {
         try {
             PackageManager pm = context.getPackageManager();
-            ApplicationInfo appInfo = pm.getApplicationInfo(PACKAGE_RAMPART, 0);
+            int matchFlags = PackageManager.MATCH_DISABLED_COMPONENTS | PackageManager.MATCH_UNINSTALLED_PACKAGES;
+            ApplicationInfo appInfo = pm.getApplicationInfo(PACKAGE_RAMPART, matchFlags);
             int enabledSetting = pm.getApplicationEnabledSetting(PACKAGE_RAMPART);
             if (enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED
                     || enabledSetting == PackageManager.COMPONENT_ENABLED_STATE_DISABLED_USER

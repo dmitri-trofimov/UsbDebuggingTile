@@ -31,8 +31,13 @@ public class UsbMonitorService extends Service {
     public static final int NOTIFICATION_ID_MONITOR = 2001;
     private static final int REQ_CODE_OPEN_APP = 301;
 
+    private static volatile boolean isServiceRunning = false;
     private boolean isReceiverRegistered = false;
     private String lastPostedSubtitle = null;
+
+    public static boolean isRunning() {
+        return isServiceRunning;
+    }
 
     private final BroadcastReceiver usbStateReceiver = new BroadcastReceiver() {
         @Override
@@ -51,9 +56,13 @@ public class UsbMonitorService extends Service {
         Intent intent = new Intent(context, UsbMonitorService.class);
         try {
             if (shouldRun) {
-                ContextCompat.startForegroundService(context, intent);
+                if (!isServiceRunning) {
+                    ContextCompat.startForegroundService(context, intent);
+                }
             } else {
-                context.stopService(intent);
+                if (isServiceRunning) {
+                    context.stopService(intent);
+                }
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to sync UsbMonitorService state", e);
@@ -71,8 +80,10 @@ public class UsbMonitorService extends Service {
                     notification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
             );
+            isServiceRunning = true;
         } catch (Exception e) {
             Log.e(TAG, "Failed to startForeground; aborting UsbMonitorService", e);
+            isServiceRunning = false;
             stopSelf();
             return;
         }
@@ -83,10 +94,12 @@ public class UsbMonitorService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         if (!AdbSettingsHelper.isUsbAdbEnabled(this) || !AutoDisableManager.isAutoDisableEnabled(this)) {
+            isServiceRunning = false;
             stopSelf();
             return START_NOT_STICKY;
         }
 
+        isServiceRunning = true;
         updateNotification();
         return START_STICKY;
     }
@@ -183,6 +196,7 @@ public class UsbMonitorService extends Service {
 
     @Override
     public void onDestroy() {
+        isServiceRunning = false;
         unregisterUsbReceiver();
         lastPostedSubtitle = null;
         try {

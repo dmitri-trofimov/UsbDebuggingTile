@@ -341,6 +341,12 @@ public class AutoDisableManager {
 
         if (!AdbSettingsHelper.hasSecureSettingsPermission(context)) {
             Log.e(TAG, "Cannot auto-disable ADB: WRITE_SECURE_SETTINGS permission missing!");
+            cancelTimeout(context);
+            showPermissionMissingNotification(
+                    context,
+                    "Permission Needed to Auto-Lock",
+                    "Auto-lock timer expired, but WRITE_SECURE_SETTINGS is missing. Tap to grant permission."
+            );
             return;
         }
 
@@ -355,6 +361,12 @@ public class AutoDisableManager {
 
         } catch (SecurityException e) {
             Log.e(TAG, "SecurityException while disabling ADB automatically", e);
+            cancelTimeout(context);
+            showPermissionMissingNotification(
+                    context,
+                    "Permission Needed to Auto-Lock",
+                    "SecurityException disabling ADB. Tap to grant WRITE_SECURE_SETTINGS."
+            );
         }
     }
 
@@ -473,6 +485,14 @@ public class AutoDisableManager {
     }
 
     public static void showPermissionMissingNotification(Context context) {
+        showPermissionMissingNotification(
+                context,
+                "Permission Needed to Re-enable",
+                "Tap to open DebugPort and grant WRITE_SECURE_SETTINGS."
+        );
+    }
+
+    public static void showPermissionMissingNotification(Context context, String title, String message) {
         createNotificationChannel(context);
 
         Intent openIntent = new Intent(context, MainActivity.class);
@@ -487,10 +507,10 @@ public class AutoDisableManager {
 
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID_SECURITY)
                 .setSmallIcon(R.drawable.ic_qs_adb)
-                .setContentTitle("Permission Needed to Re-enable")
-                .setContentText("Tap to open DebugPort and grant WRITE_SECURE_SETTINGS.")
+                .setContentTitle(title)
+                .setContentText(message)
                 .setStyle(new NotificationCompat.BigTextStyle()
-                        .bigText("Tap to open DebugPort and grant WRITE_SECURE_SETTINGS."))
+                        .bigText(message))
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .setContentIntent(pendingOpen)
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)

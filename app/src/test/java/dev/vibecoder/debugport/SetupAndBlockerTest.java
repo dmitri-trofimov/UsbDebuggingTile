@@ -114,4 +114,11 @@ public class SetupAndBlockerTest {
         assertEquals(30, WirelessAutoDisableManager.DEFAULT_TIMEOUT_MINUTES);
         assertArrayEquals(new int[]{5, 15, 30, 60, 120, 240}, WirelessAutoDisableManager.TIMEOUT_OPTIONS);
     }
+
+    @Test
+    public void testUsbMonitorServiceConstants() {
+        assertEquals("channel_usb_monitor", UsbMonitorService.CHANNEL_ID_MONITOR);
+        assertEquals(2001, UsbMonitorService.NOTIFICATION_ID_MONITOR);
+        assertFalse(UsbMonitorService.isRunning());
+    }
 }

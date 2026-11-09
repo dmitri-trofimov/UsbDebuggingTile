@@ -110,9 +110,9 @@ public class WirelessAutoDisableManager {
     }
 
     /**
-     * Verifies 450ms after enabling Wireless Debugging whether AOSP reverted adb_wifi_enabled back
+     * Verifies 450ms and 1000ms after enabling Wireless Debugging whether AOSP reverted adb_wifi_enabled back
      * to 0 (e.g., on an untrusted Wi-Fi SSID). Runs on an application-scoped Handler so it survives
-     * quick Quick Settings shade dismissal or MainActivity backgrounding within < 450ms.
+     * quick Quick Settings shade dismissal or MainActivity backgrounding.
      */
     public static void scheduleEnableVerification(Context context, boolean preferTileCollapse) {
         cancelEnableVerification();
@@ -122,29 +122,42 @@ public class WirelessAutoDisableManager {
         pendingVerifyRunnable = () -> {
             pendingVerifyRunnable = null;
             if (!AdbSettingsHelper.isWirelessAdbEnabled(appContext)) {
-                Log.w(TAG, "OS reverted adb_wifi_enabled to 0 (untrusted Wi-Fi network or Auto Blocker)");
-                cancelTimeout(appContext);
-                WirelessEndpointResolver.clearCache();
-
-                WirelessDebugTileService liveTile = listeningTileRef != null ? listeningTileRef.get() : null;
-                MainActivity liveActivity = resumedActivityRef != null ? resumedActivityRef.get() : null;
-
-                if (preferTileCollapse && liveTile != null && liveTile.isTileListening()) {
-                    liveTile.onEnableRevertedByOs();
-                } else if (liveActivity != null && !liveActivity.isFinishing() && !liveActivity.isDestroyed()) {
-                    AdbSettingsHelper.requestWirelessTileUpdate(appContext);
-                    liveActivity.onWirelessEnableRevertedByOs();
-                } else {
-                    if (liveTile != null && liveTile.isTileListening()) {
-                        liveTile.refreshTileState();
-                    } else {
-                        AdbSettingsHelper.requestWirelessTileUpdate(appContext);
-                    }
-                    showUntrustedWifiNotification(appContext);
-                }
+                checkAndHandleOsReversion(appContext, preferTileCollapse);
+            } else {
+                // Secondary check at +550ms (1000ms total) for slower OEM trust evaluations
+                pendingVerifyRunnable = () -> {
+                    pendingVerifyRunnable = null;
+                    checkAndHandleOsReversion(appContext, preferTileCollapse);
+                };
+                getVerifyHandler().postDelayed(pendingVerifyRunnable, 550);
             }
         };
         getVerifyHandler().postDelayed(pendingVerifyRunnable, 450);
+    }
+
+    private static void checkAndHandleOsReversion(Context appContext, boolean preferTileCollapse) {
+        if (!AdbSettingsHelper.isWirelessAdbEnabled(appContext)) {
+            Log.w(TAG, "OS reverted adb_wifi_enabled to 0 (untrusted Wi-Fi network or Auto Blocker)");
+            cancelTimeout(appContext);
+            WirelessEndpointResolver.clearCache();
+
+            WirelessDebugTileService liveTile = listeningTileRef != null ? listeningTileRef.get() : null;
+            MainActivity liveActivity = resumedActivityRef != null ? resumedActivityRef.get() : null;
+
+            if (preferTileCollapse && liveTile != null && liveTile.isTileListening()) {
+                liveTile.onEnableRevertedByOs();
+            } else if (liveActivity != null && !liveActivity.isFinishing() && !liveActivity.isDestroyed()) {
+                AdbSettingsHelper.requestWirelessTileUpdate(appContext);
+                liveActivity.onWirelessEnableRevertedByOs();
+            } else {
+                if (liveTile != null && liveTile.isTileListening()) {
+                    liveTile.refreshTileState();
+                } else {
+                    AdbSettingsHelper.requestWirelessTileUpdate(appContext);
+                }
+                showUntrustedWifiNotification(appContext);
+            }
+        }
     }
 
     public static boolean isAutoDisableEnabled(Context context) {
@@ -310,6 +323,12 @@ public class WirelessAutoDisableManager {
 
         if (!AdbSettingsHelper.hasSecureSettingsPermission(context)) {
             Log.e(TAG, "Cannot auto-disable Wireless ADB: WRITE_SECURE_SETTINGS missing");
+            cancelTimeout(context);
+            showPermissionMissingNotification(
+                    context,
+                    "Permission Needed to Auto-Lock",
+                    "Session timer expired, but WRITE_SECURE_SETTINGS is missing. Tap to grant permission."
+            );
             return;
         }
 
@@ -322,6 +341,12 @@ public class WirelessAutoDisableManager {
             showAutoDisabledNotification(context);
         } catch (SecurityException e) {
             Log.e(TAG, "SecurityException while auto-disabling Wireless ADB", e);
+            cancelTimeout(context);
+            showPermissionMissingNotification(
+                    context,
+                    "Permission Needed to Auto-Lock",
+                    "SecurityException disabling Wireless ADB. Tap to grant WRITE_SECURE_SETTINGS."
+            );
         }
     }
 
@@ -419,6 +444,14 @@ public class WirelessAutoDisableManager {
     }
 
     public static void showPermissionMissingNotification(Context context) {
+        showPermissionMissingNotification(
+                context,
+                "Permission Needed to Re-enable",
+                "Tap to open DebugPort and grant WRITE_SECURE_SETTINGS."
+        );
+    }
+
+    public static void showPermissionMissingNotification(Context context, String title, String message) {
         AutoDisableManager.createNotificationChannel(context);
 
         Intent openIntent = new Intent(context, MainActivity.class);
@@ -434,8 +467,8 @@ public class WirelessAutoDisableManager {
 
         postActionableAlertNotification(
                 context,
-                "Permission Needed to Re-enable",
-                "Tap to open DebugPort and grant WRITE_SECURE_SETTINGS.",
+                title,
+                message,
                 pendingOpen
         );
     }
