@@ -349,7 +349,7 @@ public final class SetupScriptExporter {
                 Intent intent = new Intent(Intent.ACTION_VIEW);
                 Uri uri = Uri.parse("content://com.android.externalstorage.documents/document/primary:Download");
                 intent.setDataAndType(uri, "vnd.android.document/directory");
-                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
                 context.startActivity(intent);
             } catch (Exception fallbackErr) {
                 Log.w(TAG, "Fallback document provider view also failed", fallbackErr);

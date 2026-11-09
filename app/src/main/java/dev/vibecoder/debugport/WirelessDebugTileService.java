@@ -194,6 +194,9 @@ public class WirelessDebugTileService extends TileService {
 
     private void openWifiPanelAndCollapse() {
         Intent wifiIntent = new Intent(Settings.Panel.ACTION_WIFI);
+        if (wifiIntent.resolveActivity(getPackageManager()) == null) {
+            wifiIntent = new Intent(Settings.ACTION_WIFI_SETTINGS);
+        }
         wifiIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (!collapseAndStart(wifiIntent, REQ_CODE_WIFI_TILE_PANEL)) {
             WirelessAutoDisableManager.showWifiRequiredNotification(this);

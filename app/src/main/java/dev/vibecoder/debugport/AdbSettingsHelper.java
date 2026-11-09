@@ -18,6 +18,7 @@ import android.service.quicksettings.TileService;
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.net.NetworkInterface;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Enumeration;
 
@@ -155,6 +156,8 @@ public final class AdbSettingsHelper {
             return true;
         }
 
+        byte[] candidateBytes = candidate.getAddress();
+
         try {
             ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm != null) {
@@ -164,7 +167,8 @@ public final class AdbSettingsHelper {
                         LinkProperties lp = cm.getLinkProperties(network);
                         if (lp != null) {
                             for (LinkAddress la : lp.getLinkAddresses()) {
-                                if (candidate.equals(la.getAddress())) {
+                                InetAddress addr = la.getAddress();
+                                if (addr != null && (candidate.equals(addr) || Arrays.equals(candidateBytes, addr.getAddress()))) {
                                     return true;
                                 }
                             }
@@ -180,7 +184,7 @@ public final class AdbSettingsHelper {
             if (interfaces != null) {
                 for (NetworkInterface nif : Collections.list(interfaces)) {
                     for (InetAddress addr : Collections.list(nif.getInetAddresses())) {
-                        if (candidate.equals(addr)) {
+                        if (candidate.equals(addr) || Arrays.equals(candidateBytes, addr.getAddress())) {
                             return true;
                         }
                     }

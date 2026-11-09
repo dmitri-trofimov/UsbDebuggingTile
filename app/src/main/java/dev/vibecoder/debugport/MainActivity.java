@@ -739,6 +739,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void copyToClipboard(String text, String confirmationMessage) {
+        if (text == null) {
+            showSnackbar(confirmationMessage);
+            return;
+        }
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard != null) {
             ClipData clip = ClipData.newPlainText("ADB Command", text);
@@ -748,6 +752,10 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void shareText(String text, String title) {
+        if (text == null) {
+            showSnackbar(getString(R.string.wireless_endpoint_discovering_port));
+            return;
+        }
         Intent sendIntent = new Intent(Intent.ACTION_SEND);
         sendIntent.putExtra(Intent.EXTRA_TEXT, text);
         sendIntent.setType("text/plain");

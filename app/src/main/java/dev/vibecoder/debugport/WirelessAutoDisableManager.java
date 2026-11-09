@@ -444,6 +444,9 @@ public class WirelessAutoDisableManager {
         AutoDisableManager.createNotificationChannel(context);
 
         Intent wifiIntent = new Intent(Settings.Panel.ACTION_WIFI);
+        if (wifiIntent.resolveActivity(context.getPackageManager()) == null) {
+            wifiIntent = new Intent(Settings.ACTION_WIFI_SETTINGS);
+        }
         wifiIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         PendingIntent pendingWifi = PendingIntent.getActivity(
                 context,

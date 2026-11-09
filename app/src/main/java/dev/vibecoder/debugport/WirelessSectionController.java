@@ -121,8 +121,12 @@ public class WirelessSectionController {
         if (btnWirelessCopy != null) {
             btnWirelessCopy.setOnClickListener(v -> {
                 String cmd = getWirelessConnectCommand();
-                if (cmd != null && listener != null) {
-                    listener.onCopyToClipboard(cmd, "Copied: " + cmd);
+                if (listener != null) {
+                    if (cmd != null) {
+                        listener.onCopyToClipboard(cmd, "Copied: " + cmd);
+                    } else {
+                        listener.onCopyToClipboard(null, context.getString(R.string.wireless_endpoint_discovering_port));
+                    }
                 }
             });
         }
@@ -130,8 +134,12 @@ public class WirelessSectionController {
         if (btnWirelessShare != null) {
             btnWirelessShare.setOnClickListener(v -> {
                 String cmd = getWirelessConnectCommand();
-                if (cmd != null && listener != null) {
-                    listener.onShareText(cmd, "Share ADB Connect Command to PC");
+                if (listener != null) {
+                    if (cmd != null) {
+                        listener.onShareText(cmd, "Share ADB Connect Command to PC");
+                    } else {
+                        listener.onShareText(null, "Share ADB Connect Command to PC");
+                    }
                 }
             });
         }
@@ -182,6 +190,9 @@ public class WirelessSectionController {
     }
 
     public String getWirelessConnectCommand() {
+        if (currentWifiPort <= 0) {
+            return null;
+        }
         String ip = currentWifiIp != null ? currentWifiIp : AdbSettingsHelper.getWifiIpv4Address(context);
         if (ip == null) return null;
         if (ip.contains(":") && !ip.startsWith("[")) {
@@ -189,10 +200,7 @@ public class WirelessSectionController {
             if (scopeIdx > 0) ip = ip.substring(0, scopeIdx);
             ip = "[" + ip + "]";
         }
-        if (currentWifiPort > 0) {
-            return "adb connect " + ip + ":" + currentWifiPort;
-        }
-        return "adb connect " + ip;
+        return "adb connect " + ip + ":" + currentWifiPort;
     }
 
     public void updateUi(boolean isWirelessOn, boolean isWifiConnected, boolean allSystemsReady) {

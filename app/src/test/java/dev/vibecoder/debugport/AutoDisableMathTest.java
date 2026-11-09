@@ -173,6 +173,19 @@ public class AutoDisableMathTest {
         assertFalse(shouldShowExportScript(true, SamsungBlockerHelper.AUTO_BLOCKER_NOT_SUPPORTED));
     }
 
+    @Test
+    public void testInetAddressByteEquality() throws Exception {
+        byte[] ip1 = new byte[]{(byte) 192, (byte) 168, 1, 50};
+        byte[] ip2 = new byte[]{(byte) 192, (byte) 168, 1, 50};
+        byte[] ip3 = new byte[]{(byte) 192, (byte) 168, 1, 51};
+        java.net.InetAddress addr1 = java.net.InetAddress.getByAddress(ip1);
+        java.net.InetAddress addr2 = java.net.InetAddress.getByAddress(ip2);
+        java.net.InetAddress addr3 = java.net.InetAddress.getByAddress(ip3);
+
+        assertTrue(java.util.Arrays.equals(addr1.getAddress(), addr2.getAddress()));
+        assertFalse(java.util.Arrays.equals(addr1.getAddress(), addr3.getAddress()));
+    }
+
     private static boolean shouldShowExportScript(boolean hasPermission, int blockerState) {
         return !hasPermission || blockerState == SamsungBlockerHelper.AUTO_BLOCKER_ACTIVE;
     }

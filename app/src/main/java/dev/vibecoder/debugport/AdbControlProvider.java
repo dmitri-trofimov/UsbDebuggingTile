@@ -7,6 +7,8 @@ import android.database.Cursor;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Process;
 import android.util.Log;
 
@@ -260,7 +262,12 @@ public class AdbControlProvider extends ContentProvider {
     private void notifyUiReset() {
         TimerResetListener listener = resetListener;
         if (listener != null) {
-            listener.onTimerResetFromAdb();
+            new Handler(Looper.getMainLooper()).post(() -> {
+                TimerResetListener current = resetListener;
+                if (current != null) {
+                    current.onTimerResetFromAdb();
+                }
+            });
         }
     }
 
