@@ -94,12 +94,18 @@ public final class AutoLockUtils {
     public static String formatHostAddress(String ip) {
         if (ip == null || ip.isEmpty()) return ip;
         String formatted = ip.trim();
-        if (formatted.contains(":") && !formatted.startsWith("[")) {
+        if (formatted.contains(":")) {
             int scopeIdx = formatted.indexOf('%');
             if (scopeIdx > 0) {
-                formatted = formatted.substring(0, scopeIdx);
+                if (formatted.startsWith("[") && formatted.endsWith("]")) {
+                    formatted = formatted.substring(0, scopeIdx) + "]";
+                } else if (!formatted.startsWith("[")) {
+                    formatted = formatted.substring(0, scopeIdx);
+                }
             }
-            formatted = "[" + formatted + "]";
+            if (!formatted.startsWith("[")) {
+                formatted = "[" + formatted + "]";
+            }
         }
         return formatted;
     }

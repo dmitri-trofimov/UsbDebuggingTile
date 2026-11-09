@@ -148,6 +148,43 @@ public final class AdbSettingsHelper {
         return null;
     }
 
+    /**
+     * Resolves the device's active Wi-Fi IP address, preferring IPv4 and falling back to
+     * global IPv6 on IPv6-only developer networks (NAT64/DNS64).
+     */
+    public static String getWifiIpAddress(Context context) {
+        String ipv4 = getWifiIpv4Address(context);
+        if (ipv4 != null) {
+            return ipv4;
+        }
+        try {
+            ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
+            if (cm == null) return null;
+            Network[] networks = cm.getAllNetworks();
+            if (networks != null) {
+                for (Network network : networks) {
+                    NetworkCapabilities caps = cm.getNetworkCapabilities(network);
+                    if (caps != null
+                            && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                                || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
+                            && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
+                        LinkProperties lp = cm.getLinkProperties(network);
+                        if (lp != null) {
+                            for (LinkAddress la : lp.getLinkAddresses()) {
+                                InetAddress addr = la.getAddress();
+                                if (addr != null && !addr.isLoopbackAddress() && !addr.isLinkLocalAddress()) {
+                                    return AutoLockUtils.formatHostAddress(addr.getHostAddress());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+        return null;
+    }
+
     public static boolean isOwnDeviceAddress(Context context, InetAddress candidate) {
         if (candidate == null) return false;
         if (candidate.isLoopbackAddress()) return true;

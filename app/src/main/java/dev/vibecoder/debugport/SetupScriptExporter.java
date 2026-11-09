@@ -20,6 +20,7 @@ import com.google.android.material.snackbar.Snackbar;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.RejectedExecutionException;
 
 /**
  * Handles generating and exporting 1-click Windows (.bat) and macOS/Linux (.sh) setup scripts
@@ -245,7 +246,10 @@ public final class SetupScriptExporter {
         String batContent = blockerSupported ? BAT_SETUP_SCRIPT : BAT_GRANT_SCRIPT;
         String shContent = blockerSupported ? SH_SETUP_SCRIPT : SH_GRANT_SCRIPT;
 
-        if (activity == null) return;
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()
+                || executor == null || executor.isShutdown()) {
+            return;
+        }
         View targetView = anchorView != null && anchorView.isAttachedToWindow()
                 ? anchorView
                 : activity.findViewById(android.R.id.content);
@@ -255,40 +259,44 @@ public final class SetupScriptExporter {
         }
 
         Context appContext = activity.getApplicationContext();
-        executor.execute(() -> {
-            ContentResolver resolver = appContext.getContentResolver();
-            String savedBat = writeToDownloads(resolver, baseName + ".bat", "application/x-bat", batContent);
-            String savedSh = writeToDownloads(resolver, baseName + ".sh", "application/x-sh", shContent);
-            boolean anySuccess = savedBat != null || savedSh != null;
+        try {
+            executor.execute(() -> {
+                ContentResolver resolver = appContext.getContentResolver();
+                String savedBat = writeToDownloads(resolver, baseName + ".bat", "application/x-bat", batContent);
+                String savedSh = writeToDownloads(resolver, baseName + ".sh", "application/x-sh", shContent);
+                boolean anySuccess = savedBat != null || savedSh != null;
 
-            mainHandler.post(() -> {
-                if (activity.isFinishing() || activity.isDestroyed()) return;
-                View currentTarget = anchorView != null && anchorView.isAttachedToWindow()
-                        ? anchorView
-                        : activity.findViewById(android.R.id.content);
-                if (currentTarget == null) return;
+                mainHandler.post(() -> {
+                    if (activity.isFinishing() || activity.isDestroyed()) return;
+                    View currentTarget = anchorView != null && anchorView.isAttachedToWindow()
+                            ? anchorView
+                            : activity.findViewById(android.R.id.content);
+                    if (currentTarget == null) return;
 
-                if (savedBat != null && savedSh != null) {
-                    String displayBase = savedBat.endsWith(".bat")
-                            ? savedBat.substring(0, savedBat.length() - 4)
-                            : savedBat;
-                    Snackbar.make(currentTarget, "Saved " + displayBase + " (.bat & .sh) to Downloads", Snackbar.LENGTH_LONG)
-                            .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
-                            .show();
-                } else if (savedBat != null) {
-                    Snackbar.make(currentTarget, "Saved " + savedBat + " to Downloads", Snackbar.LENGTH_LONG)
-                            .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
-                            .show();
-                } else if (savedSh != null) {
-                    Snackbar.make(currentTarget, "Saved " + savedSh + " to Downloads", Snackbar.LENGTH_LONG)
-                            .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
-                            .show();
-                } else {
-                    Snackbar.make(currentTarget, "Failed to export setup scripts to Downloads", Snackbar.LENGTH_SHORT)
-                            .show();
-                }
+                    if (savedBat != null && savedSh != null) {
+                        String displayBase = savedBat.endsWith(".bat")
+                                ? savedBat.substring(0, savedBat.length() - 4)
+                                : savedBat;
+                        Snackbar.make(currentTarget, "Saved " + displayBase + " (.bat & .sh) to Downloads", Snackbar.LENGTH_LONG)
+                                .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
+                                .show();
+                    } else if (savedBat != null) {
+                        Snackbar.make(currentTarget, "Saved " + savedBat + " to Downloads", Snackbar.LENGTH_LONG)
+                                .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
+                                .show();
+                    } else if (savedSh != null) {
+                        Snackbar.make(currentTarget, "Saved " + savedSh + " to Downloads", Snackbar.LENGTH_LONG)
+                                .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
+                                .show();
+                    } else {
+                        Snackbar.make(currentTarget, "Failed to export setup scripts to Downloads", Snackbar.LENGTH_SHORT)
+                                .show();
+                    }
+                });
             });
-        });
+        } catch (RejectedExecutionException e) {
+            Log.w(TAG, "Export task rejected; executor was shut down", e);
+        }
     }
 
     private static String writeToDownloads(ContentResolver resolver, String fileName, String mimeType, String content) {

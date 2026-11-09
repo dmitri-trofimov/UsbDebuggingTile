@@ -210,6 +210,9 @@ public class AutoDisableMathTest {
         // IPv6 with interface scope ID
         assertEquals("[fe80::1]", AutoLockUtils.formatHostAddress("fe80::1%wlan0"));
         assertEquals("[fe80::1]", AutoLockUtils.formatHostAddress("fe80::1%12"));
+        // IPv6 already bracketed with interface scope ID
+        assertEquals("[fe80::1]", AutoLockUtils.formatHostAddress("[fe80::1%wlan0]"));
+        assertEquals("[fe80::1]", AutoLockUtils.formatHostAddress("[fe80::1%12]"));
         assertEquals("[2001:db8::1]", AutoLockUtils.formatHostAddress("2001:db8::1"));
     }
 

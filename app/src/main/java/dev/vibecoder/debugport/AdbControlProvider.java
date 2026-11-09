@@ -277,7 +277,7 @@ public class AdbControlProvider extends ContentProvider {
 
         String ip = WirelessEndpointResolver.getCachedIp();
         if (ip == null && wirelessOn) {
-            ip = AdbSettingsHelper.getWifiIpv4Address(context);
+            ip = AdbSettingsHelper.getWifiIpAddress(context);
         }
         int port = WirelessEndpointResolver.getCachedPort();
         result.putString("wireless_ip", ip != null ? ip : "");

@@ -48,7 +48,7 @@ public class WirelessAutoDisableManager {
     public static final int[] TIMEOUT_OPTIONS = {5, 15, 30, 60, 120, 240};
 
     private static Handler verifyHandler = null;
-    private static Runnable pendingVerifyRunnable = null;
+    private static volatile Runnable pendingVerifyRunnable = null;
     private static WeakReference<MainActivity> resumedActivityRef = null;
     private static WeakReference<WirelessDebugTileService> listeningTileRef = null;
 
