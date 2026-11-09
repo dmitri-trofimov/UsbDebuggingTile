@@ -260,8 +260,10 @@ public class DeviceStatusSectionController {
             );
             ViewGroup.LayoutParams lp = cardPermissionContainer.getLayoutParams();
             if (lp instanceof ViewGroup.MarginLayoutParams) {
-                float density = context.getResources().getDisplayMetrics().density;
-                ((ViewGroup.MarginLayoutParams) lp).bottomMargin = Math.round((hasCardBelowPermission ? 2 : 12) * density);
+                int marginRes = hasCardBelowPermission
+                        ? R.dimen.segment_margin_middle
+                        : R.dimen.segment_margin_bottom;
+                ((ViewGroup.MarginLayoutParams) lp).bottomMargin = context.getResources().getDimensionPixelSize(marginRes);
                 cardPermissionContainer.setLayoutParams(lp);
             }
         }
@@ -288,8 +290,10 @@ public class DeviceStatusSectionController {
                 );
                 ViewGroup.LayoutParams lp = cardAutoBlockerContainer.getLayoutParams();
                 if (lp instanceof ViewGroup.MarginLayoutParams) {
-                    float density = context.getResources().getDisplayMetrics().density;
-                    ((ViewGroup.MarginLayoutParams) lp).bottomMargin = Math.round((notificationWarningNeeded ? 2 : 12) * density);
+                    int marginRes = notificationWarningNeeded
+                            ? R.dimen.segment_margin_middle
+                            : R.dimen.segment_margin_bottom;
+                    ((ViewGroup.MarginLayoutParams) lp).bottomMargin = context.getResources().getDimensionPixelSize(marginRes);
                     cardAutoBlockerContainer.setLayoutParams(lp);
                 }
             }

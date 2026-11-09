@@ -276,6 +276,16 @@ public class WirelessEndpointResolver {
 
                 @Override
                 public void onServiceResolved(NsdServiceInfo resolvedInfo) {
+                    if (resolvedInfo == null) {
+                        mainHandler.post(() -> {
+                            mainHandler.removeCallbacks(watchdog);
+                            if (expectedSession != sessionId || thisResolveSeq != currentResolveSeq) return;
+                            isResolving = false;
+                            drainResolveQueue(expectedSession);
+                        });
+                        return;
+                    }
+
                     InetAddress host = resolvedInfo.getHost();
                     int port = resolvedInfo.getPort();
                     String resolvedName = resolvedInfo.getServiceName();

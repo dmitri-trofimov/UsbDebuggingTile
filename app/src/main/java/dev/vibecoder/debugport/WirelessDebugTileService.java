@@ -91,6 +91,12 @@ public class WirelessDebugTileService extends TileService {
         unregisterWifiCallback();
     }
 
+    @Override
+    public void onDestroy() {
+        onStopListening();
+        super.onDestroy();
+    }
+
     boolean isTileListening() {
         return isListening;
     }

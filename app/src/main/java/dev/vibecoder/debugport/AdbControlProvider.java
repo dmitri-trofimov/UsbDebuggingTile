@@ -52,6 +52,12 @@ public class AdbControlProvider extends ContentProvider {
 
     @Nullable
     @Override
+    public Bundle call(@NonNull String authority, @NonNull String method, @Nullable String arg, @Nullable Bundle extras) {
+        return call(method, arg, extras);
+    }
+
+    @Nullable
+    @Override
     public Bundle call(@NonNull String method, @Nullable String arg, @Nullable Bundle extras) {
         enforceAdbOrSystemCaller();
 

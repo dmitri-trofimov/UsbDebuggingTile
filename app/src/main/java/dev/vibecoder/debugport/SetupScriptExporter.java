@@ -114,8 +114,9 @@ public final class SetupScriptExporter {
             "echo Device detected!\r\n" +
             "echo.\r\n" +
             "echo [1/2] Checking Samsung Auto Blocker...\r\n" +
-            "\"%ADB_BIN%\" -d shell pm path com.samsung.android.rampart >nul 2>&1\r\n" +
-            "if %ERRORLEVEL% EQU 0 (\r\n" +
+            "set \"RAMPART_FOUND=\"\r\n" +
+            "for /f \"usebackq delims=\" %%i in (`\"\"%ADB_BIN%\" -d shell pm path com.samsung.android.rampart 2^>nul ^| findstr /c:\"package:\"\"`) do set \"RAMPART_FOUND=1\"\r\n" +
+            "if defined RAMPART_FOUND (\r\n" +
             "    echo Disabling Samsung Auto Blocker...\r\n" +
             "    \"%ADB_BIN%\" -d shell pm disable-user --user 0 com.samsung.android.rampart\r\n" +
             ") else (\r\n" +
@@ -141,7 +142,6 @@ public final class SetupScriptExporter {
 
     public static final String SH_GRANT_SCRIPT =
             "#!/usr/bin/env bash\n" +
-            "set -e\n" +
             "echo \"============================================================\"\n" +
             "echo \"  DebugPort: Grant WRITE_SECURE_SETTINGS (macOS / Linux)\"\n" +
             "echo \"============================================================\"\n" +
@@ -162,18 +162,29 @@ public final class SetupScriptExporter {
             "fi\n" +
             "echo \"Using ADB from: $ADB_BIN\"\n" +
             "echo \"Waiting for physical device via ADB...\"\n" +
-            "\"$ADB_BIN\" -d wait-for-device\n" +
+            "if ! \"$ADB_BIN\" -d wait-for-device; then\n" +
+            "    echo \"[ERROR] Failed waiting for device via ADB.\"\n" +
+            "    exit 1\n" +
+            "fi\n" +
             "echo \"Device detected!\"\n" +
             "echo \"Granting permission to dev.vibecoder.debugport...\"\n" +
-            "\"$ADB_BIN\" -d shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS\n" +
-            "echo \"============================================================\"\n" +
-            "echo \"[SUCCESS] Permission granted successfully!\"\n" +
-            "echo \"You can now toggle USB and Wireless Debugging from Quick Settings.\"\n" +
-            "echo \"============================================================\"\n";
+            "if \"$ADB_BIN\" -d shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS; then\n" +
+            "    echo \"============================================================\"\n" +
+            "    echo \"[SUCCESS] Permission granted successfully!\"\n" +
+            "    echo \"You can now toggle USB and Wireless Debugging from Quick Settings.\"\n" +
+            "    echo \"============================================================\"\n" +
+            "else\n" +
+            "    echo \"============================================================\"\n" +
+            "    echo \"[ERROR] Failed to grant permission.\"\n" +
+            "    echo \"Please make sure:\"\n" +
+            "    echo \"  1. USB Debugging is turned ON in Developer Options.\"\n" +
+            "    echo \"  2. Prompt 'Always allow from this computer' was accepted.\"\n" +
+            "    echo \"============================================================\"\n" +
+            "    exit 1\n" +
+            "fi\n";
 
     public static final String SH_SETUP_SCRIPT =
             "#!/usr/bin/env bash\n" +
-            "set -e\n" +
             "echo \"============================================================\"\n" +
             "echo \"         DebugPort - 1-Click Setup (macOS / Linux)\"\n" +
             "echo \"============================================================\"\n" +
@@ -194,11 +205,14 @@ public final class SetupScriptExporter {
             "fi\n" +
             "echo \"Using ADB from: $ADB_BIN\"\n" +
             "echo \"Waiting for physical device via ADB...\"\n" +
-            "\"$ADB_BIN\" -d wait-for-device\n" +
+            "if ! \"$ADB_BIN\" -d wait-for-device; then\n" +
+            "    echo \"[ERROR] Failed waiting for device via ADB.\"\n" +
+            "    exit 1\n" +
+            "fi\n" +
             "echo \"Device detected!\"\n" +
             "echo \"\"\n" +
             "echo \"[1/2] Checking Samsung Auto Blocker...\"\n" +
-            "if \"$ADB_BIN\" -d shell pm path com.samsung.android.rampart >/dev/null 2>&1; then\n" +
+            "if \"$ADB_BIN\" -d shell pm path com.samsung.android.rampart 2>/dev/null | grep -q \"package:\"; then\n" +
             "    echo \"Disabling Samsung Auto Blocker...\"\n" +
             "    \"$ADB_BIN\" -d shell pm disable-user --user 0 com.samsung.android.rampart\n" +
             "else\n" +
@@ -206,11 +220,18 @@ public final class SetupScriptExporter {
             "fi\n" +
             "echo \"\"\n" +
             "echo \"[2/2] Granting WRITE_SECURE_SETTINGS to DebugPort...\"\n" +
-            "\"$ADB_BIN\" -d shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS\n" +
-            "echo \"============================================================\"\n" +
-            "echo \"[SUCCESS] Setup completed successfully!\"\n" +
-            "echo \"DebugPort is ready for 1-tap toggling in Quick Settings.\"\n" +
-            "echo \"============================================================\"\n";
+            "if \"$ADB_BIN\" -d shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS; then\n" +
+            "    echo \"============================================================\"\n" +
+            "    echo \"[SUCCESS] Setup completed successfully!\"\n" +
+            "    echo \"DebugPort is ready for 1-tap toggling in Quick Settings.\"\n" +
+            "    echo \"============================================================\"\n" +
+            "else\n" +
+            "    echo \"============================================================\"\n" +
+            "    echo \"[ERROR] Setup encountered an issue.\"\n" +
+            "    echo \"Please ensure USB Debugging is ON and PC is authorized.\"\n" +
+            "    echo \"============================================================\"\n" +
+            "    exit 1\n" +
+            "fi\n";
 
     private SetupScriptExporter() {
     }

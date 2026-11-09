@@ -52,6 +52,12 @@ public class UsbDebugTileService extends TileService {
     }
 
     @Override
+    public void onDestroy() {
+        onStopListening();
+        super.onDestroy();
+    }
+
+    @Override
     public void onClick() {
         super.onClick();
         Log.d(TAG, "onClick triggered! Checking permission...");

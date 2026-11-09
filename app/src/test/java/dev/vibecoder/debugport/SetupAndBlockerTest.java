@@ -35,16 +35,22 @@ public class SetupAndBlockerTest {
         assertNotNull(SetupScriptExporter.BAT_SETUP_SCRIPT);
         assertTrue(SetupScriptExporter.BAT_SETUP_SCRIPT.contains("com.samsung.android.rampart"));
         assertTrue(SetupScriptExporter.BAT_SETUP_SCRIPT.contains("dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS"));
+        assertTrue("Batch setup script must use usebackq to avoid cmd.exe quoting stripping bug",
+                SetupScriptExporter.BAT_SETUP_SCRIPT.contains("usebackq"));
 
         // Verify shell script contents (macOS / Linux)
         assertNotNull(SetupScriptExporter.SH_GRANT_SCRIPT);
         assertTrue(SetupScriptExporter.SH_GRANT_SCRIPT.startsWith("#!/usr/bin/env bash"));
         assertTrue(SetupScriptExporter.SH_GRANT_SCRIPT.contains("dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS"));
+        assertTrue("Shell script must have explicit error handling for pm grant",
+                SetupScriptExporter.SH_GRANT_SCRIPT.contains("Failed to grant permission"));
 
         assertNotNull(SetupScriptExporter.SH_SETUP_SCRIPT);
         assertTrue(SetupScriptExporter.SH_SETUP_SCRIPT.startsWith("#!/usr/bin/env bash"));
         assertTrue(SetupScriptExporter.SH_SETUP_SCRIPT.contains("com.samsung.android.rampart"));
         assertTrue(SetupScriptExporter.SH_SETUP_SCRIPT.contains("dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS"));
+        assertTrue("Shell setup script must have explicit error handling for pm grant",
+                SetupScriptExporter.SH_SETUP_SCRIPT.contains("Setup encountered an issue"));
 
         assertEquals(SetupScriptExporter.BAT_GRANT_SCRIPT, MainActivity.BAT_GRANT_SCRIPT);
         assertEquals(SetupScriptExporter.BAT_SETUP_SCRIPT, MainActivity.BAT_SETUP_SCRIPT);

@@ -29,7 +29,7 @@ public final class AdbSettingsHelper {
     }
 
     public static boolean hasSecureSettingsPermission(Context context) {
-        return context.checkCallingOrSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
+        return context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
                 == PackageManager.PERMISSION_GRANTED;
     }
 
