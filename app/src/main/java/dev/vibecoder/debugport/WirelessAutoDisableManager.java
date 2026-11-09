@@ -60,16 +60,11 @@ public class WirelessAutoDisableManager {
     }
 
     public static int getTimeoutForIndex(int index) {
-        if (index < 0) index = 0;
-        if (index >= TIMEOUT_OPTIONS.length) index = TIMEOUT_OPTIONS.length - 1;
-        return TIMEOUT_OPTIONS[index];
+        return AutoLockUtils.getTimeoutForIndex(TIMEOUT_OPTIONS, index);
     }
 
     public static int getIndexForTimeout(int minutes) {
-        for (int i = 0; i < TIMEOUT_OPTIONS.length; i++) {
-            if (TIMEOUT_OPTIONS[i] == minutes) return i;
-        }
-        return 2; // Default 30 min
+        return AutoLockUtils.getIndexForTimeout(TIMEOUT_OPTIONS, minutes, 2); // Default index 2 (30 min)
     }
 
     public static String formatTimeout(int minutes) {

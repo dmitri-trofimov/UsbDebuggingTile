@@ -35,6 +35,7 @@
         <!-- Launcher & Preferences Activity: Shows status, guides setup, and handles tile long-press -->
         <activity
             android:name=".MainActivity"
+            android:launchMode="singleTop"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

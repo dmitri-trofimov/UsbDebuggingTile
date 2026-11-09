@@ -43,6 +43,27 @@ public final class AutoLockUtils {
     }
 
     /**
+     * Maps a slider index to timeout minutes with boundary clamping.
+     */
+    public static int getTimeoutForIndex(int[] options, int index) {
+        if (options == null || options.length == 0) return 0;
+        if (index < 0) return options[0];
+        if (index >= options.length) return options[options.length - 1];
+        return options[index];
+    }
+
+    /**
+     * Looks up the slider index corresponding to a timeout duration with fallback.
+     */
+    public static int getIndexForTimeout(int[] options, int minutes, int defaultIndex) {
+        if (options == null) return defaultIndex;
+        for (int i = 0; i < options.length; i++) {
+            if (options[i] == minutes) return i;
+        }
+        return defaultIndex;
+    }
+
+    /**
      * Calculates remaining seconds from an elapsed realtime deadline with ceiling division.
      * Returns:
      *   > 0 : active countdown seconds

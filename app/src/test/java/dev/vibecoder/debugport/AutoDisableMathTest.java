@@ -140,6 +140,23 @@ public class AutoDisableMathTest {
     }
 
     @Test
+    public void testAutoLockUtilsIndexHelpers() {
+        int[] options = {1, 5, 10, 15, 30, 60};
+        assertEquals(1, AutoLockUtils.getTimeoutForIndex(options, -1));
+        assertEquals(1, AutoLockUtils.getTimeoutForIndex(options, 0));
+        assertEquals(60, AutoLockUtils.getTimeoutForIndex(options, 5));
+        assertEquals(60, AutoLockUtils.getTimeoutForIndex(options, 10));
+        assertEquals(0, AutoLockUtils.getTimeoutForIndex(new int[0], 0));
+        assertEquals(0, AutoLockUtils.getTimeoutForIndex(null, 0));
+
+        assertEquals(0, AutoLockUtils.getIndexForTimeout(options, 1, 2));
+        assertEquals(2, AutoLockUtils.getIndexForTimeout(options, 10, 0));
+        assertEquals(5, AutoLockUtils.getIndexForTimeout(options, 60, 0));
+        assertEquals(2, AutoLockUtils.getIndexForTimeout(options, 999, 2));
+        assertEquals(2, AutoLockUtils.getIndexForTimeout(null, 10, 2));
+    }
+
+    @Test
     public void testCalculateRemainingSecondsValidation() {
         // Invalid or zero triggers
         assertEquals(-1, AutoLockUtils.calculateRemainingSeconds(-1L, 10_000L, 600_000L));

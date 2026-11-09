@@ -324,7 +324,10 @@ public class WirelessEndpointResolver {
                                 activeServiceName = resolvedName;
                                 lastResolvedIp = displayIp;
                                 lastResolvedPort = port;
+                                pendingResolves.clear();
+                                retriedServiceNames.clear();
                                 notifyEndpoint(displayIp, port);
+                                return;
                             }
                         }
                         drainResolveQueue(expectedSession);
