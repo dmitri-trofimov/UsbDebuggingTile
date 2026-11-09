@@ -60,9 +60,8 @@ public class UsbMonitorService extends Service {
                     ContextCompat.startForegroundService(context, intent);
                 }
             } else {
-                if (isServiceRunning) {
-                    context.stopService(intent);
-                }
+                isServiceRunning = false;
+                context.stopService(intent);
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to sync UsbMonitorService state", e);

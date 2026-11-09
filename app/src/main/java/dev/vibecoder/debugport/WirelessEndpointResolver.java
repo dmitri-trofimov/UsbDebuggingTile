@@ -319,13 +319,7 @@ public class WirelessEndpointResolver {
                                     : AdbSettingsHelper.getWifiIpv4Address(appContext);
                             String displayIp = ipv4 != null ? ipv4 : (host != null ? host.getHostAddress() : null);
                             if (displayIp != null) {
-                                if (displayIp.contains(":") && !displayIp.startsWith("[")) {
-                                    int scopeIdx = displayIp.indexOf('%');
-                                    if (scopeIdx > 0) {
-                                        displayIp = displayIp.substring(0, scopeIdx);
-                                    }
-                                    displayIp = "[" + displayIp + "]";
-                                }
+                                displayIp = AutoLockUtils.formatHostAddress(displayIp);
                                 activeServiceName = resolvedName;
                                 lastResolvedIp = displayIp;
                                 lastResolvedPort = port;

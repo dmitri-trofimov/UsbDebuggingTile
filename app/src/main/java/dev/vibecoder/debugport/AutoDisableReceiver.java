@@ -3,8 +3,6 @@ package dev.vibecoder.debugport;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
-import android.os.Handler;
-import android.os.Looper;
 import android.util.Log;
 
 public class AutoDisableReceiver extends BroadcastReceiver {
@@ -75,23 +73,7 @@ public class AutoDisableReceiver extends BroadcastReceiver {
                 WirelessAutoDisableManager.cancelNotification(context);
                 Log.i(TAG, "SUCCESS: Wireless Debugging re-enabled from notification action!");
 
-                final Context appContext = context.getApplicationContext() != null
-                        ? context.getApplicationContext()
-                        : context;
-                final PendingResult pendingResult = goAsync();
-                new Handler(Looper.getMainLooper()).postDelayed(() -> {
-                    try {
-                        if (!AdbSettingsHelper.isWirelessAdbEnabled(appContext)) {
-                            Log.w(TAG, "OS reverted adb_wifi_enabled on notification re-enable (untrusted Wi-Fi)");
-                            WirelessAutoDisableManager.cancelTimeout(appContext);
-                            WirelessEndpointResolver.clearCache();
-                            AdbSettingsHelper.requestWirelessTileUpdate(appContext);
-                            WirelessAutoDisableManager.showUntrustedWifiNotification(appContext);
-                        }
-                    } finally {
-                        pendingResult.finish();
-                    }
-                }, 450);
+                WirelessAutoDisableManager.scheduleEnableVerification(context, false);
             } catch (SecurityException e) {
                 Log.e(TAG, "SecurityException while re-enabling Wireless ADB from notification", e);
                 WirelessAutoDisableManager.showPermissionMissingNotification(context);

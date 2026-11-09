@@ -197,6 +197,23 @@ public class AutoDisableMathTest {
     }
 
     @Test
+    public void testFormatHostAddress() {
+        assertNull(AutoLockUtils.formatHostAddress(null));
+        assertEquals("", AutoLockUtils.formatHostAddress(""));
+        assertEquals("192.168.1.100", AutoLockUtils.formatHostAddress("192.168.1.100"));
+        assertEquals("10.0.0.1", AutoLockUtils.formatHostAddress("  10.0.0.1  "));
+
+        // IPv6 plain
+        assertEquals("[fe80::1]", AutoLockUtils.formatHostAddress("fe80::1"));
+        // IPv6 already bracketed
+        assertEquals("[fe80::1]", AutoLockUtils.formatHostAddress("[fe80::1]"));
+        // IPv6 with interface scope ID
+        assertEquals("[fe80::1]", AutoLockUtils.formatHostAddress("fe80::1%wlan0"));
+        assertEquals("[fe80::1]", AutoLockUtils.formatHostAddress("fe80::1%12"));
+        assertEquals("[2001:db8::1]", AutoLockUtils.formatHostAddress("2001:db8::1"));
+    }
+
+    @Test
     public void testInetAddressByteEquality() throws Exception {
         byte[] ip1 = new byte[]{(byte) 192, (byte) 168, 1, 50};
         byte[] ip2 = new byte[]{(byte) 192, (byte) 168, 1, 50};

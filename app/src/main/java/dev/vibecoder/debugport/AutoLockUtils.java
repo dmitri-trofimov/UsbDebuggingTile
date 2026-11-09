@@ -86,4 +86,21 @@ public final class AutoLockUtils {
         if (diff <= 0) return 0;
         return (int) ((diff + 999L) / 1000L);
     }
+
+    /**
+     * Formats an IPv4 or IPv6 host address for ADB connections, stripping interface scope IDs
+     * (e.g. %wlan0) and enclosing IPv6 addresses in square brackets.
+     */
+    public static String formatHostAddress(String ip) {
+        if (ip == null || ip.isEmpty()) return ip;
+        String formatted = ip.trim();
+        if (formatted.contains(":") && !formatted.startsWith("[")) {
+            int scopeIdx = formatted.indexOf('%');
+            if (scopeIdx > 0) {
+                formatted = formatted.substring(0, scopeIdx);
+            }
+            formatted = "[" + formatted + "]";
+        }
+        return formatted;
+    }
 }

@@ -58,17 +58,19 @@ public class WirelessDebugTileService extends TileService {
         updateTileState();
         WirelessAutoDisableManager.updateAutoDisableState(this, false);
 
-        if (wirelessAdbObserver == null && AdbSettingsHelper.isWirelessAdbSupported()) {
-            wirelessAdbObserver = new ContentObserver(mainHandler) {
-                @Override
-                public void onChange(boolean selfChange, Uri uri) {
-                    if (!AdbSettingsHelper.isWirelessAdbEnabled(WirelessDebugTileService.this)) {
-                        WirelessEndpointResolver.clearCache();
+        if (AdbSettingsHelper.isWirelessAdbSupported()) {
+            if (wirelessAdbObserver == null) {
+                wirelessAdbObserver = new ContentObserver(mainHandler) {
+                    @Override
+                    public void onChange(boolean selfChange, Uri uri) {
+                        if (!AdbSettingsHelper.isWirelessAdbEnabled(WirelessDebugTileService.this)) {
+                            WirelessEndpointResolver.clearCache();
+                        }
+                        updateTileState();
+                        WirelessAutoDisableManager.updateAutoDisableState(WirelessDebugTileService.this, false);
                     }
-                    updateTileState();
-                    WirelessAutoDisableManager.updateAutoDisableState(WirelessDebugTileService.this, false);
-                }
-            };
+                };
+            }
             getContentResolver().registerContentObserver(
                     Settings.Global.getUriFor(AdbSettingsHelper.SETTING_ADB_WIFI_ENABLED),
                     false,
@@ -86,7 +88,6 @@ public class WirelessDebugTileService extends TileService {
         WirelessAutoDisableManager.unregisterListeningTile(this);
         if (wirelessAdbObserver != null) {
             getContentResolver().unregisterContentObserver(wirelessAdbObserver);
-            wirelessAdbObserver = null;
         }
         unregisterWifiCallback();
     }
@@ -94,6 +95,7 @@ public class WirelessDebugTileService extends TileService {
     @Override
     public void onDestroy() {
         onStopListening();
+        wirelessAdbObserver = null;
         super.onDestroy();
     }
 

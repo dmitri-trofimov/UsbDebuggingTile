@@ -29,6 +29,7 @@ public class WirelessSectionController {
         void onShowAutoLockHelpRequested();
         void onCopyToClipboard(String text, String message);
         void onShareText(String text, String title);
+        void onShowSnackbar(String message);
         void onStateChanged();
     }
 
@@ -126,7 +127,7 @@ public class WirelessSectionController {
                     if (cmd != null) {
                         listener.onCopyToClipboard(cmd, "Copied: " + cmd);
                     } else {
-                        listener.onCopyToClipboard(null, context.getString(R.string.wireless_endpoint_discovering_port));
+                        listener.onShowSnackbar(context.getString(R.string.wireless_endpoint_discovering_port));
                     }
                 }
             });
@@ -139,7 +140,7 @@ public class WirelessSectionController {
                     if (cmd != null) {
                         listener.onShareText(cmd, "Share ADB Connect Command to PC");
                     } else {
-                        listener.onShareText(null, "Share ADB Connect Command to PC");
+                        listener.onShowSnackbar(context.getString(R.string.wireless_endpoint_discovering_port));
                     }
                 }
             });
@@ -207,11 +208,7 @@ public class WirelessSectionController {
         }
         String ip = currentWifiIp != null ? currentWifiIp : AdbSettingsHelper.getWifiIpv4Address(context);
         if (ip == null) return null;
-        if (ip.contains(":") && !ip.startsWith("[")) {
-            int scopeIdx = ip.indexOf('%');
-            if (scopeIdx > 0) ip = ip.substring(0, scopeIdx);
-            ip = "[" + ip + "]";
-        }
+        ip = AutoLockUtils.formatHostAddress(ip);
         return "adb connect " + ip + ":" + currentWifiPort;
     }
 

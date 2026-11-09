@@ -255,7 +255,7 @@ public class AdbControlProvider extends ContentProvider {
         result.putString("wireless_ip", ip != null ? ip : "");
         result.putInt("wireless_port", port);
         if (ip != null && port > 0) {
-            result.putString("wireless_connect_cmd", "adb connect " + ip + ":" + port);
+            result.putString("wireless_connect_cmd", "adb connect " + AutoLockUtils.formatHostAddress(ip) + ":" + port);
         }
         return result;
     }
@@ -286,29 +286,34 @@ public class AdbControlProvider extends ContentProvider {
     @Override
     public Cursor query(@NonNull Uri uri, @Nullable String[] projection, @Nullable String selection,
                         @Nullable String[] selectionArgs, @Nullable String sortOrder) {
+        enforceAdbOrSystemCaller();
         return null;
     }
 
     @Nullable
     @Override
     public String getType(@NonNull Uri uri) {
+        enforceAdbOrSystemCaller();
         return null;
     }
 
     @Nullable
     @Override
     public Uri insert(@NonNull Uri uri, @Nullable ContentValues values) {
+        enforceAdbOrSystemCaller();
         return null;
     }
 
     @Override
     public int delete(@NonNull Uri uri, @Nullable String selection, @Nullable String[] selectionArgs) {
+        enforceAdbOrSystemCaller();
         return 0;
     }
 
     @Override
     public int update(@NonNull Uri uri, @Nullable ContentValues values, @Nullable String selection,
                       @Nullable String[] selectionArgs) {
+        enforceAdbOrSystemCaller();
         return 0;
     }
 }

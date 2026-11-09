@@ -34,12 +34,12 @@ public class UsbDebugTileService extends TileService {
                     AutoDisableManager.updateAutoDisableState(UsbDebugTileService.this);
                 }
             };
-            getContentResolver().registerContentObserver(
-                    Settings.Global.getUriFor(Settings.Global.ADB_ENABLED),
-                    false,
-                    adbObserver
-            );
         }
+        getContentResolver().registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.ADB_ENABLED),
+                false,
+                adbObserver
+        );
     }
 
     @Override
@@ -47,13 +47,13 @@ public class UsbDebugTileService extends TileService {
         super.onStopListening();
         if (adbObserver != null) {
             getContentResolver().unregisterContentObserver(adbObserver);
-            adbObserver = null;
         }
     }
 
     @Override
     public void onDestroy() {
         onStopListening();
+        adbObserver = null;
         super.onDestroy();
     }
 
