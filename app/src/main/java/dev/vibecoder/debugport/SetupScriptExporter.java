@@ -253,9 +253,9 @@ public final class SetupScriptExporter {
 
         executor.execute(() -> {
             ContentResolver resolver = activity.getContentResolver();
-            boolean batOk = writeToDownloads(resolver, baseName + ".bat", "application/x-bat", batContent);
-            boolean shOk = writeToDownloads(resolver, baseName + ".sh", "application/x-sh", shContent);
-            boolean anySuccess = batOk || shOk;
+            String savedBat = writeToDownloads(resolver, baseName + ".bat", "application/x-bat", batContent);
+            String savedSh = writeToDownloads(resolver, baseName + ".sh", "application/x-sh", shContent);
+            boolean anySuccess = savedBat != null || savedSh != null;
 
             mainHandler.post(() -> {
                 if (activity.isFinishing() || activity.isDestroyed()) return;
@@ -265,7 +265,10 @@ public final class SetupScriptExporter {
                 if (currentTarget == null) return;
 
                 if (anySuccess) {
-                    Snackbar.make(currentTarget, "Saved " + baseName + " (.bat & .sh) to Downloads", Snackbar.LENGTH_LONG)
+                    String displayBase = savedBat != null
+                            ? (savedBat.endsWith(".bat") ? savedBat.substring(0, savedBat.length() - 4) : savedBat)
+                            : (savedSh != null && savedSh.endsWith(".sh") ? savedSh.substring(0, savedSh.length() - 3) : baseName);
+                    Snackbar.make(currentTarget, "Saved " + displayBase + " (.bat & .sh) to Downloads", Snackbar.LENGTH_LONG)
                             .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
                             .show();
                 } else {
@@ -276,7 +279,7 @@ public final class SetupScriptExporter {
         });
     }
 
-    private static boolean writeToDownloads(ContentResolver resolver, String fileName, String mimeType, String content) {
+    private static String writeToDownloads(ContentResolver resolver, String fileName, String mimeType, String content) {
         try {
             Uri queryUri = MediaStore.Downloads.EXTERNAL_CONTENT_URI;
             String selection = MediaStore.MediaColumns.DISPLAY_NAME + " = ?";
@@ -298,7 +301,7 @@ public final class SetupScriptExporter {
                         if (os != null) {
                             os.write(content.getBytes(StandardCharsets.UTF_8));
                             os.flush();
-                            return true;
+                            return fileName;
                         }
                     }
                 } catch (Exception overwriteFailed) {
@@ -321,6 +324,14 @@ public final class SetupScriptExporter {
 
             Uri uri = resolver.insert(queryUri, values);
             if (uri != null) {
+                String actualFileName = fileName;
+                try (Cursor nameCursor = resolver.query(uri, new String[]{MediaStore.MediaColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (nameCursor != null && nameCursor.moveToFirst()) {
+                        actualFileName = nameCursor.getString(nameCursor.getColumnIndexOrThrow(MediaStore.MediaColumns.DISPLAY_NAME));
+                    }
+                } catch (Exception ignored) {
+                }
+
                 try (OutputStream os = resolver.openOutputStream(uri, "wt")) {
                     if (os != null) {
                         os.write(content.getBytes(StandardCharsets.UTF_8));
@@ -330,12 +341,12 @@ public final class SetupScriptExporter {
                 values.clear();
                 values.put(MediaStore.MediaColumns.IS_PENDING, 0);
                 resolver.update(uri, values, null, null);
-                return true;
+                return actualFileName;
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to write " + fileName + " to Downloads", e);
         }
-        return false;
+        return null;
     }
 
     public static void openDownloadsFolder(Context context) {

@@ -95,8 +95,8 @@ public final class AdbSettingsHelper {
     }
 
     /**
-     * Checks all active networks for TRANSPORT_WIFI (excluding VPN tunnels) so local-only developer routers
-     * without upstream internet are still properly recognized even when mobile data is active.
+     * Checks all active networks for TRANSPORT_WIFI or TRANSPORT_ETHERNET (excluding VPN tunnels) so local-only developer routers
+     * or Ethernet docks without upstream internet are still properly recognized even when mobile data is active.
      */
     public static boolean isWifiConnected(Context context) {
         try {
@@ -107,7 +107,8 @@ public final class AdbSettingsHelper {
                 for (Network network : networks) {
                     NetworkCapabilities caps = cm.getNetworkCapabilities(network);
                     if (caps != null
-                            && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                            && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                                || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
                             && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
                         return true;
                     }
@@ -127,7 +128,8 @@ public final class AdbSettingsHelper {
                 for (Network network : networks) {
                     NetworkCapabilities caps = cm.getNetworkCapabilities(network);
                     if (caps != null
-                            && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                            && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                                || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
                             && !caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) {
                         LinkProperties lp = cm.getLinkProperties(network);
                         if (lp != null) {
@@ -163,7 +165,8 @@ public final class AdbSettingsHelper {
             if (cm != null) {
                 for (Network network : cm.getAllNetworks()) {
                     NetworkCapabilities caps = cm.getNetworkCapabilities(network);
-                    if (caps != null && caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) {
+                    if (caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+                            || caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))) {
                         LinkProperties lp = cm.getLinkProperties(network);
                         if (lp != null) {
                             for (LinkAddress la : lp.getLinkAddresses()) {

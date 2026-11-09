@@ -168,7 +168,19 @@ public class WirelessEndpointResolver {
             public void onServiceFound(NsdServiceInfo serviceInfo) {
                 if (serviceInfo == null || serviceInfo.getServiceType() == null) return;
                 if (serviceInfo.getServiceType().contains("_adb-tls-connect")) {
-                    mainHandler.post(() -> enqueueResolve(currentSession, serviceInfo));
+                    mainHandler.post(() -> {
+                        if (currentSession != sessionId || !isDiscovering) return;
+                        String name = serviceInfo.getServiceName();
+                        if (name != null && name.equals(activeServiceName) && lastResolvedPort > 0) {
+                            return; // Already resolved and active
+                        }
+                        for (NsdServiceInfo pending : pendingResolves) {
+                            if (name != null && name.equals(pending.getServiceName())) {
+                                return; // Already queued for resolution
+                            }
+                        }
+                        enqueueResolve(currentSession, serviceInfo);
+                    });
                 }
             }
 
@@ -182,9 +194,7 @@ public class WirelessEndpointResolver {
                         activeServiceName = null;
                         lastResolvedPort = -1;
                         String ip = AdbSettingsHelper.getWifiIpv4Address(appContext);
-                        if (ip != null) {
-                            notifyEndpoint(ip, -1);
-                        }
+                        notifyEndpoint(ip, -1);
                     }
                 });
             }
@@ -296,7 +306,9 @@ public class WirelessEndpointResolver {
                         if (expectedSession != sessionId || thisResolveSeq != currentResolveSeq) return;
                         isResolving = false;
                         if (isOwnDevice && port > 0) {
-                            String ipv4 = AdbSettingsHelper.getWifiIpv4Address(appContext);
+                            String ipv4 = (host instanceof java.net.Inet4Address && !host.isLoopbackAddress())
+                                    ? host.getHostAddress()
+                                    : AdbSettingsHelper.getWifiIpv4Address(appContext);
                             String displayIp = ipv4 != null ? ipv4 : (host != null ? host.getHostAddress() : null);
                             if (displayIp != null) {
                                 if (displayIp.contains(":") && !displayIp.startsWith("[")) {

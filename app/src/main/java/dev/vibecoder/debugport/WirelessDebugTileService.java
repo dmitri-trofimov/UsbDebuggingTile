@@ -117,6 +117,7 @@ public class WirelessDebugTileService extends TileService {
             if (cm != null) {
                 NetworkRequest request = new NetworkRequest.Builder()
                         .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                        .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
                         .build();
                 cm.registerNetworkCallback(request, wifiCallback);
                 isWifiCallbackRegistered = true;

@@ -468,11 +468,11 @@ public class MainActivity extends AppCompatActivity {
         registerWifiCallback();
         syncEndpointDiscovery();
 
-        AdbControlProvider.setTimerResetListener(() -> mainHandler.post(() -> {
+        AdbControlProvider.setTimerResetListener(() -> {
             if (usbController != null) usbController.updateCountdown();
             if (wirelessController != null) wirelessController.updateCountdown();
             scheduleNextCountdownTickIfNeeded();
-        }));
+        });
 
         updateUi();
         scheduleNextCountdownTickIfNeeded();
@@ -534,6 +534,7 @@ public class MainActivity extends AppCompatActivity {
             if (cm != null) {
                 NetworkRequest request = new NetworkRequest.Builder()
                         .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                        .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
                         .build();
                 cm.registerNetworkCallback(request, wifiNetworkCallback);
                 isWifiCallbackRegistered = true;
