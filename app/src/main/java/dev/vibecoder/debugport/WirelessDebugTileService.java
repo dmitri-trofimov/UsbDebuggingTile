@@ -30,6 +30,7 @@ public class WirelessDebugTileService extends TileService {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private ContentObserver wirelessAdbObserver;
+    private boolean isWirelessAdbObserverRegistered = false;
     private boolean isWifiCallbackRegistered = false;
     private boolean isListening = false;
 
@@ -58,7 +59,7 @@ public class WirelessDebugTileService extends TileService {
         updateTileState();
         WirelessAutoDisableManager.updateAutoDisableState(this, false);
 
-        if (AdbSettingsHelper.isWirelessAdbSupported()) {
+        if (AdbSettingsHelper.isWirelessAdbSupported() && !isWirelessAdbObserverRegistered) {
             if (wirelessAdbObserver == null) {
                 wirelessAdbObserver = new ContentObserver(mainHandler) {
                     @Override
@@ -76,6 +77,7 @@ public class WirelessDebugTileService extends TileService {
                     false,
                     wirelessAdbObserver
             );
+            isWirelessAdbObserverRegistered = true;
         }
 
         registerWifiCallback();
@@ -86,8 +88,12 @@ public class WirelessDebugTileService extends TileService {
         super.onStopListening();
         isListening = false;
         WirelessAutoDisableManager.unregisterListeningTile(this);
-        if (wirelessAdbObserver != null) {
-            getContentResolver().unregisterContentObserver(wirelessAdbObserver);
+        if (isWirelessAdbObserverRegistered && wirelessAdbObserver != null) {
+            try {
+                getContentResolver().unregisterContentObserver(wirelessAdbObserver);
+            } catch (Exception ignored) {
+            }
+            isWirelessAdbObserverRegistered = false;
         }
         unregisterWifiCallback();
     }

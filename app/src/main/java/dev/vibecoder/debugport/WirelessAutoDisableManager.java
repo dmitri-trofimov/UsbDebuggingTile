@@ -49,8 +49,8 @@ public class WirelessAutoDisableManager {
 
     private static Handler verifyHandler = null;
     private static volatile Runnable pendingVerifyRunnable = null;
-    private static WeakReference<MainActivity> resumedActivityRef = null;
-    private static WeakReference<WirelessDebugTileService> listeningTileRef = null;
+    private static volatile WeakReference<MainActivity> resumedActivityRef = null;
+    private static volatile WeakReference<WirelessDebugTileService> listeningTileRef = null;
 
     private static synchronized Handler getVerifyHandler() {
         if (verifyHandler == null) {

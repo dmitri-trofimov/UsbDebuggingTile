@@ -19,6 +19,7 @@ public class UsbDebugTileService extends TileService {
     private static final int REQ_CODE_USB_TILE_PERM = 202;
 
     private ContentObserver adbObserver;
+    private boolean isAdbObserverRegistered = false;
 
     @Override
     public void onStartListening() {
@@ -26,27 +27,34 @@ public class UsbDebugTileService extends TileService {
         updateTileState();
         AutoDisableManager.updateAutoDisableState(this);
 
-        if (adbObserver == null) {
-            adbObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
-                @Override
-                public void onChange(boolean selfChange, Uri uri) {
-                    updateTileState();
-                    AutoDisableManager.updateAutoDisableState(UsbDebugTileService.this);
-                }
-            };
+        if (!isAdbObserverRegistered) {
+            if (adbObserver == null) {
+                adbObserver = new ContentObserver(new Handler(Looper.getMainLooper())) {
+                    @Override
+                    public void onChange(boolean selfChange, Uri uri) {
+                        updateTileState();
+                        AutoDisableManager.updateAutoDisableState(UsbDebugTileService.this);
+                    }
+                };
+            }
+            getContentResolver().registerContentObserver(
+                    Settings.Global.getUriFor(Settings.Global.ADB_ENABLED),
+                    false,
+                    adbObserver
+            );
+            isAdbObserverRegistered = true;
         }
-        getContentResolver().registerContentObserver(
-                Settings.Global.getUriFor(Settings.Global.ADB_ENABLED),
-                false,
-                adbObserver
-        );
     }
 
     @Override
     public void onStopListening() {
         super.onStopListening();
-        if (adbObserver != null) {
-            getContentResolver().unregisterContentObserver(adbObserver);
+        if (isAdbObserverRegistered && adbObserver != null) {
+            try {
+                getContentResolver().unregisterContentObserver(adbObserver);
+            } catch (Exception ignored) {
+            }
+            isAdbObserverRegistered = false;
         }
     }
 

@@ -516,11 +516,14 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         WirelessAutoDisableManager.unregisterResumedActivity(this);
-        getContentResolver().unregisterContentObserver(adbObserver);
-        if (AdbSettingsHelper.isWirelessAdbSupported()) {
-            getContentResolver().unregisterContentObserver(wirelessAdbObserver);
+        try {
+            getContentResolver().unregisterContentObserver(adbObserver);
+            if (AdbSettingsHelper.isWirelessAdbSupported()) {
+                getContentResolver().unregisterContentObserver(wirelessAdbObserver);
+            }
+            getContentResolver().unregisterContentObserver(autoBlockerObserver);
+        } catch (Exception ignored) {
         }
-        getContentResolver().unregisterContentObserver(autoBlockerObserver);
 
         mainHandler.removeCallbacks(countdownRunnable);
         AdbControlProvider.setTimerResetListener(null);
