@@ -267,11 +267,19 @@ public final class SetupScriptExporter {
                         : activity.findViewById(android.R.id.content);
                 if (currentTarget == null) return;
 
-                if (anySuccess) {
-                    String displayBase = savedBat != null
-                            ? (savedBat.endsWith(".bat") ? savedBat.substring(0, savedBat.length() - 4) : savedBat)
-                            : (savedSh != null && savedSh.endsWith(".sh") ? savedSh.substring(0, savedSh.length() - 3) : baseName);
+                if (savedBat != null && savedSh != null) {
+                    String displayBase = savedBat.endsWith(".bat")
+                            ? savedBat.substring(0, savedBat.length() - 4)
+                            : savedBat;
                     Snackbar.make(currentTarget, "Saved " + displayBase + " (.bat & .sh) to Downloads", Snackbar.LENGTH_LONG)
+                            .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
+                            .show();
+                } else if (savedBat != null) {
+                    Snackbar.make(currentTarget, "Saved " + savedBat + " to Downloads", Snackbar.LENGTH_LONG)
+                            .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
+                            .show();
+                } else if (savedSh != null) {
+                    Snackbar.make(currentTarget, "Saved " + savedSh + " to Downloads", Snackbar.LENGTH_LONG)
                             .setAction("OPEN FOLDER", v -> openDownloadsFolder(activity))
                             .show();
                 } else {
@@ -335,16 +343,24 @@ public final class SetupScriptExporter {
                 } catch (Exception ignored) {
                 }
 
-                try (OutputStream os = resolver.openOutputStream(uri, "wt")) {
-                    if (os != null) {
-                        os.write(content.getBytes(StandardCharsets.UTF_8));
-                        os.flush();
+                try {
+                    try (OutputStream os = resolver.openOutputStream(uri, "wt")) {
+                        if (os != null) {
+                            os.write(content.getBytes(StandardCharsets.UTF_8));
+                            os.flush();
+                        }
                     }
+                    values.clear();
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                    resolver.update(uri, values, null, null);
+                    return actualFileName;
+                } catch (Exception writeErr) {
+                    try {
+                        resolver.delete(uri, null, null);
+                    } catch (Exception ignored) {
+                    }
+                    throw writeErr;
                 }
-                values.clear();
-                values.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                resolver.update(uri, values, null, null);
-                return actualFileName;
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to write " + fileName + " to Downloads", e);
@@ -367,6 +383,10 @@ public final class SetupScriptExporter {
                 context.startActivity(intent);
             } catch (Exception fallbackErr) {
                 Log.w(TAG, "Fallback document provider view also failed", fallbackErr);
+                try {
+                    android.widget.Toast.makeText(context, "Unable to open file manager; please check your Downloads folder manually", android.widget.Toast.LENGTH_LONG).show();
+                } catch (Exception ignored) {
+                }
             }
         }
     }

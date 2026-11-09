@@ -224,7 +224,7 @@ public class WirelessSectionController {
         int colorOnSurfaceVariant = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant, 0);
         int colorError = MaterialColors.getColor(context, com.google.android.material.R.attr.colorError, 0);
 
-        applySwitchAccent(switchWirelessHeroAdb, wirelessAccent, onWirelessAccent,
+        DebugPortUiUtils.applySwitchAccent(switchWirelessHeroAdb, wirelessAccent, onWirelessAccent,
                 colorSurfaceContainerHighest, colorOutlineVariant, colorOutline);
 
         if (!isSupported) {
@@ -377,9 +377,9 @@ public class WirelessSectionController {
 
         boolean isAutoDisableOn = WirelessAutoDisableManager.isAutoDisableEnabled(context);
 
-        applySwitchAccent(switchWirelessAutoDisable, accent, onAccent,
+        DebugPortUiUtils.applySwitchAccent(switchWirelessAutoDisable, accent, onAccent,
                 colorSurfaceContainerHighest, colorOutlineVariant, colorOutline);
-        applySliderAccent(sliderWirelessTimeout, accent, onAccent, accentContainer);
+        DebugPortUiUtils.applySliderAccent(sliderWirelessTimeout, accent, onAccent, accentContainer);
 
         if (badgeWirelessTimeoutValue != null) badgeWirelessTimeoutValue.setCardBackgroundColor(accentContainer);
         if (textWirelessTimeoutValue != null) textWirelessTimeoutValue.setTextColor(onAccentContainer);
@@ -457,28 +457,5 @@ public class WirelessSectionController {
             textWirelessAutoDisableStatus.setText(R.string.session_auto_lock_armed);
             textWirelessAutoDisableStatus.setTextColor(colorOnSurfaceVariant);
         }
-    }
-
-    private void applySwitchAccent(@Nullable MaterialSwitch sw,
-                                   int accent, int onAccent,
-                                   int surfaceHighest, int outlineVariant, int outline) {
-        if (sw == null) return;
-        int[][] switchStates = new int[][]{
-                new int[]{android.R.attr.state_checked},
-                new int[]{-android.R.attr.state_checked}
-        };
-        sw.setTrackTintList(new ColorStateList(switchStates, new int[]{accent, surfaceHighest}));
-        sw.setTrackDecorationTintList(new ColorStateList(switchStates, new int[]{accent, outlineVariant}));
-        sw.setThumbTintList(new ColorStateList(switchStates, new int[]{onAccent, outline}));
-    }
-
-    private void applySliderAccent(@Nullable Slider slider,
-                                   int accent, int onAccent, int accentContainer) {
-        if (slider == null) return;
-        slider.setThumbTintList(ColorStateList.valueOf(accent));
-        slider.setTrackActiveTintList(ColorStateList.valueOf(accent));
-        slider.setTrackInactiveTintList(ColorStateList.valueOf(accentContainer));
-        slider.setTickActiveTintList(ColorStateList.valueOf(onAccent));
-        slider.setTickInactiveTintList(ColorStateList.valueOf(accent));
     }
 }

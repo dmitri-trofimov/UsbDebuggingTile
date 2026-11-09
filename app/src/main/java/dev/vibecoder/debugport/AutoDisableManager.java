@@ -72,7 +72,7 @@ public class AutoDisableManager {
                         sPrefsMigrated = true;
                     } else {
                         try {
-                            if (androidx.core.os.UserManagerCompat.isUserUnlocked(context)) {
+                            if (!context.isDeviceProtectedStorage() && androidx.core.os.UserManagerCompat.isUserUnlocked(context)) {
                                 deviceContext.moveSharedPreferencesFrom(context, PREFS_NAME);
                                 dePrefs.edit().putBoolean(KEY_PREFS_MIGRATED, true).apply();
                                 sPrefsMigrated = true;
@@ -159,9 +159,7 @@ public class AutoDisableManager {
                 boolean connected = usbIntent.getBooleanExtra("connected", false);
                 boolean configured = usbIntent.getBooleanExtra("configured", false);
                 // "configured" is true when USB endpoints have been configured by a USB host (PC/ADB)
-                if (connected && configured) {
-                    return true;
-                }
+                return connected && configured;
             }
         } catch (Exception e) {
             Log.w(TAG, "Failed to read USB_STATE", e);

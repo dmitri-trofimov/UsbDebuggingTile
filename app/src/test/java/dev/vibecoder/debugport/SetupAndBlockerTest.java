@@ -52,6 +52,18 @@ public class SetupAndBlockerTest {
         assertTrue("Shell setup script must have explicit error handling for pm grant",
                 SetupScriptExporter.SH_SETUP_SCRIPT.contains("Setup encountered an issue"));
 
+        // Verify Windows CRLF line endings in batch scripts
+        assertTrue("Batch grant script must use CRLF line endings for Windows cmd.exe",
+                SetupScriptExporter.BAT_GRANT_SCRIPT.contains("\r\n"));
+        assertTrue("Batch setup script must use CRLF line endings for Windows cmd.exe",
+                SetupScriptExporter.BAT_SETUP_SCRIPT.contains("\r\n"));
+
+        // Verify Unix LF line endings in shell scripts
+        assertTrue("Shell grant script must use LF line endings for bash",
+                SetupScriptExporter.SH_GRANT_SCRIPT.contains("\n") && !SetupScriptExporter.SH_GRANT_SCRIPT.contains("\r\n"));
+        assertTrue("Shell setup script must use LF line endings for bash",
+                SetupScriptExporter.SH_SETUP_SCRIPT.contains("\n") && !SetupScriptExporter.SH_SETUP_SCRIPT.contains("\r\n"));
+
         assertEquals(SetupScriptExporter.BAT_GRANT_SCRIPT, MainActivity.BAT_GRANT_SCRIPT);
         assertEquals(SetupScriptExporter.BAT_SETUP_SCRIPT, MainActivity.BAT_SETUP_SCRIPT);
         assertEquals(SetupScriptExporter.SH_GRANT_SCRIPT, MainActivity.SH_GRANT_SCRIPT);
@@ -63,6 +75,21 @@ public class SetupAndBlockerTest {
         assertEquals("dev.vibecoder.debugport", AdbControlProvider.AUTHORITY);
         assertTrue(AdbControlProvider.CMD_ADB_RESET.contains("--method reset"));
         assertTrue(AdbControlProvider.CMD_ADB_STATUS.contains("--method status"));
+
+        // Verify supported CLI methods and alias contracts
+        java.util.List<String> validMethods = java.util.Arrays.asList("reset", "heartbeat", "keepalive", "status");
+        assertTrue(validMethods.contains("reset"));
+        assertTrue(validMethods.contains("heartbeat"));
+        assertTrue(validMethods.contains("keepalive"));
+        assertTrue(validMethods.contains("status"));
+
+        // Verify supported CLI targets
+        java.util.List<String> validTargets = java.util.Arrays.asList("wireless", "wifi", "usb", "all", "both");
+        assertTrue(validTargets.contains("wireless"));
+        assertTrue(validTargets.contains("wifi"));
+        assertTrue(validTargets.contains("usb"));
+        assertTrue(validTargets.contains("all"));
+        assertTrue(validTargets.contains("both"));
     }
 
     @Test

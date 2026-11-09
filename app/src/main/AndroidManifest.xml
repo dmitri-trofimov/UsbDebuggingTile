@@ -88,9 +88,10 @@
             android:directBootAware="true"
             android:exported="false" />
 
-        <!-- Foreground service for monitoring physical USB cable disconnect in background -->
+        <!-- Foreground service for monitoring physical USB cable disconnect in background (direct boot aware) -->
         <service
             android:name=".UsbMonitorService"
+            android:directBootAware="true"
             android:foregroundServiceType="connectedDevice"
             android:exported="false" />
 

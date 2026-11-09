@@ -270,13 +270,15 @@ public class WirelessEndpointResolver {
                         mainHandler.removeCallbacks(watchdog);
                         if (expectedSession != sessionId || thisResolveSeq != currentResolveSeq) return;
                         isResolving = false;
-                        String svcName = serviceInfo != null ? serviceInfo.getServiceName() : null;
+                        String svcName = serviceInfo != null && serviceInfo.getServiceName() != null
+                                ? serviceInfo.getServiceName()
+                                : next.getServiceName();
                         if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE
                                 && svcName != null
                                 && retriedServiceNames.add(svcName)) {
                             mainHandler.postDelayed(() -> {
                                 if (expectedSession != sessionId || !isDiscovering) return;
-                                pendingResolves.offer(serviceInfo);
+                                pendingResolves.offer(next);
                                 drainResolveQueue(expectedSession);
                             }, 250);
                         } else {

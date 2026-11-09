@@ -114,22 +114,28 @@ public class AutoDisableMathTest {
         assertEquals("0:59", AutoLockUtils.formatRemainingTime(59));
         assertEquals("1:00", AutoLockUtils.formatRemainingTime(60));
         assertEquals("9:45", AutoLockUtils.formatRemainingTime(585));
+        assertEquals("59:59", AutoLockUtils.formatRemainingTime(3599));
         assertEquals("1:00:00", AutoLockUtils.formatRemainingTime(3600));
+        assertEquals("1:00:01", AutoLockUtils.formatRemainingTime(3601));
         assertEquals("2:15:30", AutoLockUtils.formatRemainingTime(8130));
     }
 
     @Test
     public void testAutoLockUtilsTimeoutFormatting() {
+        assertEquals("0 min", AutoLockUtils.formatTimeout(0));
         assertEquals("1 min", AutoLockUtils.formatTimeout(1));
         assertEquals("10 min", AutoLockUtils.formatTimeout(10));
         assertEquals("1 hour", AutoLockUtils.formatTimeout(60));
         assertEquals("2 hours", AutoLockUtils.formatTimeout(120));
+        assertEquals("3 hours", AutoLockUtils.formatTimeout(180));
         assertEquals("4 hours", AutoLockUtils.formatTimeout(240));
 
+        assertEquals("0m", AutoLockUtils.formatTimeoutShort(0));
         assertEquals("1m", AutoLockUtils.formatTimeoutShort(1));
         assertEquals("10m", AutoLockUtils.formatTimeoutShort(10));
         assertEquals("1h", AutoLockUtils.formatTimeoutShort(60));
         assertEquals("2h", AutoLockUtils.formatTimeoutShort(120));
+        assertEquals("3h", AutoLockUtils.formatTimeoutShort(180));
         assertEquals("4h", AutoLockUtils.formatTimeoutShort(240));
     }
 
@@ -184,6 +190,29 @@ public class AutoDisableMathTest {
 
         assertTrue(java.util.Arrays.equals(addr1.getAddress(), addr2.getAddress()));
         assertFalse(java.util.Arrays.equals(addr1.getAddress(), addr3.getAddress()));
+    }
+
+    @Test
+    public void testUsbStateEvaluation() {
+        // USB_STATE present:
+        // PC ADB host connected & configured
+        assertTrue(evaluateUsbConnected(true, true, true, 2));
+        // Public USB charging station / kiosk (connected for power, but NOT configured as USB host)
+        assertFalse(evaluateUsbConnected(true, true, false, 2));
+        // Completely unplugged
+        assertFalse(evaluateUsbConnected(true, false, false, 0));
+
+        // USB_STATE absent (fallback to battery intent):
+        assertTrue(evaluateUsbConnected(false, false, false, 2 /* BATTERY_PLUGGED_USB */));
+        assertFalse(evaluateUsbConnected(false, false, false, 1 /* BATTERY_PLUGGED_AC */));
+        assertFalse(evaluateUsbConnected(false, false, false, 0 /* UNPLUGGED */));
+    }
+
+    private static boolean evaluateUsbConnected(boolean hasUsbState, boolean connected, boolean configured, int plugged) {
+        if (hasUsbState) {
+            return connected && configured;
+        }
+        return plugged == 2; // BATTERY_PLUGGED_USB
     }
 
     private static boolean shouldShowExportScript(boolean hasPermission, int blockerState) {

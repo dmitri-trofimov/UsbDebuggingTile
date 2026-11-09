@@ -92,7 +92,7 @@ public class UsbSectionController {
 
         if (layoutAutoDisableHeader != null) {
             layoutAutoDisableHeader.setOnClickListener(v -> {
-                if (switchAutoDisable != null) {
+                if (switchAutoDisable != null && switchAutoDisable.isEnabled()) {
                     switchAutoDisable.toggle();
                 }
             });
@@ -138,7 +138,7 @@ public class UsbSectionController {
         int colorOnSurfaceVariant = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant, 0);
         int colorError = MaterialColors.getColor(context, com.google.android.material.R.attr.colorError, 0);
 
-        applySwitchAccent(switchHeroAdb, usbAccent, onUsbAccent,
+        DebugPortUiUtils.applySwitchAccent(switchHeroAdb, usbAccent, onUsbAccent,
                 colorSurfaceContainerHighest, colorOutlineVariant, colorOutline);
 
         if (switchHeroAdb != null) {
@@ -211,9 +211,9 @@ public class UsbSectionController {
 
         boolean isAutoDisableOn = AutoDisableManager.isAutoDisableEnabled(context);
 
-        applySwitchAccent(switchAutoDisable, accent, onAccent,
+        DebugPortUiUtils.applySwitchAccent(switchAutoDisable, accent, onAccent,
                 colorSurfaceContainerHighest, colorOutlineVariant, colorOutline);
-        applySliderAccent(sliderTimeout, accent, onAccent, accentContainer);
+        DebugPortUiUtils.applySliderAccent(sliderTimeout, accent, onAccent, accentContainer);
 
         if (badgeTimeoutValue != null) badgeTimeoutValue.setCardBackgroundColor(accentContainer);
         if (textTimeoutValue != null) textTimeoutValue.setTextColor(onAccentContainer);
@@ -298,28 +298,5 @@ public class UsbSectionController {
             textAutoDisableStatus.setText(R.string.auto_lock_armed_waiting_disconnect);
             textAutoDisableStatus.setTextColor(colorOnSurfaceVariant);
         }
-    }
-
-    private void applySwitchAccent(@Nullable MaterialSwitch sw,
-                                   int accent, int onAccent,
-                                   int surfaceHighest, int outlineVariant, int outline) {
-        if (sw == null) return;
-        int[][] switchStates = new int[][]{
-                new int[]{android.R.attr.state_checked},
-                new int[]{-android.R.attr.state_checked}
-        };
-        sw.setTrackTintList(new ColorStateList(switchStates, new int[]{accent, surfaceHighest}));
-        sw.setTrackDecorationTintList(new ColorStateList(switchStates, new int[]{accent, outlineVariant}));
-        sw.setThumbTintList(new ColorStateList(switchStates, new int[]{onAccent, outline}));
-    }
-
-    private void applySliderAccent(@Nullable Slider slider,
-                                   int accent, int onAccent, int accentContainer) {
-        if (slider == null) return;
-        slider.setThumbTintList(ColorStateList.valueOf(accent));
-        slider.setTrackActiveTintList(ColorStateList.valueOf(accent));
-        slider.setTrackInactiveTintList(ColorStateList.valueOf(accentContainer));
-        slider.setTickActiveTintList(ColorStateList.valueOf(onAccent));
-        slider.setTickInactiveTintList(ColorStateList.valueOf(accent));
     }
 }

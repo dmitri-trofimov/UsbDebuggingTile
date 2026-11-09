@@ -748,7 +748,10 @@ public class MainActivity extends AppCompatActivity {
         if (clipboard != null) {
             ClipData clip = ClipData.newPlainText("ADB Command", text);
             clipboard.setPrimaryClip(clip);
-            showSnackbar(confirmationMessage);
+            // On Android 13+ (API 33+), the OS automatically renders a visual clipboard confirmation chip.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                showSnackbar(confirmationMessage);
+            }
         }
     }
 

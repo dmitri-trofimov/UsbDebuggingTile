@@ -32,6 +32,7 @@ public class UsbMonitorService extends Service {
     private static final int REQ_CODE_OPEN_APP = 301;
 
     private boolean isReceiverRegistered = false;
+    private String lastPostedSubtitle = null;
 
     private final BroadcastReceiver usbStateReceiver = new BroadcastReceiver() {
         @Override
@@ -128,6 +129,19 @@ public class UsbMonitorService extends Service {
         }
     }
 
+    private String resolveCurrentSubtitle() {
+        boolean isConnected = AutoDisableManager.isUsbConnected(this);
+        int remainingSec = AutoDisableManager.getRemainingSeconds(this);
+
+        if (isConnected) {
+            return "USB cable connected • Port actively in use";
+        } else if (remainingSec > 0) {
+            return "Unplugged • Auto-disabling in " + (remainingSec >= 60 ? (remainingSec / 60) + "m" : remainingSec + "s");
+        } else {
+            return "Monitoring physical USB port";
+        }
+    }
+
     private Notification buildNotification() {
         Intent openIntent = new Intent(this, MainActivity.class);
         openIntent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -138,17 +152,8 @@ public class UsbMonitorService extends Service {
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
         );
 
-        boolean isConnected = AutoDisableManager.isUsbConnected(this);
-        int remainingSec = AutoDisableManager.getRemainingSeconds(this);
-
-        String subtitle;
-        if (isConnected) {
-            subtitle = "USB cable connected • Port actively in use";
-        } else if (remainingSec > 0) {
-            subtitle = "Unplugged • Auto-disabling in " + (remainingSec >= 60 ? (remainingSec / 60) + "m" : remainingSec + "s");
-        } else {
-            subtitle = "Monitoring physical USB port";
-        }
+        String subtitle = resolveCurrentSubtitle();
+        lastPostedSubtitle = subtitle;
 
         return new NotificationCompat.Builder(this, CHANNEL_ID_MONITOR)
                 .setSmallIcon(R.drawable.ic_qs_adb)
@@ -163,6 +168,10 @@ public class UsbMonitorService extends Service {
     }
 
     private void updateNotification() {
+        String currentSubtitle = resolveCurrentSubtitle();
+        if (currentSubtitle.equals(lastPostedSubtitle)) {
+            return;
+        }
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) {
             try {
@@ -175,6 +184,7 @@ public class UsbMonitorService extends Service {
     @Override
     public void onDestroy() {
         unregisterUsbReceiver();
+        lastPostedSubtitle = null;
         try {
             stopForeground(STOP_FOREGROUND_REMOVE);
             NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
