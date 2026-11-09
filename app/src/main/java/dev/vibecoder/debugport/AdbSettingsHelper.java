@@ -55,10 +55,14 @@ public final class AdbSettingsHelper {
     }
 
     public static void requestUsbTileUpdate(Context context) {
-        TileService.requestListeningState(
-                context,
-                new ComponentName(context, UsbDebugTileService.class)
-        );
+        if (context == null) return;
+        try {
+            TileService.requestListeningState(
+                    context,
+                    new ComponentName(context, UsbDebugTileService.class)
+            );
+        } catch (Exception ignored) {
+        }
     }
 
     public static boolean isWirelessAdbSupported() {
@@ -88,10 +92,14 @@ public final class AdbSettingsHelper {
     }
 
     public static void requestWirelessTileUpdate(Context context) {
-        TileService.requestListeningState(
-                context,
-                new ComponentName(context, WirelessDebugTileService.class)
-        );
+        if (context == null) return;
+        try {
+            TileService.requestListeningState(
+                    context,
+                    new ComponentName(context, WirelessDebugTileService.class)
+            );
+        } catch (Exception ignored) {
+        }
     }
 
     /**

@@ -89,6 +89,7 @@ public class MainActivity extends AppCompatActivity {
 
     private WirelessEndpointResolver endpointResolver;
     private boolean isWifiCallbackRegistered = false;
+    private boolean isUsbReceiverRegistered = false;
     private boolean pendingScrollToWireless = false;
 
     private static final String STATE_PERM_CMD_EXPANDED = "state_perm_cmd_expanded";
@@ -471,11 +472,7 @@ public class MainActivity extends AppCompatActivity {
             );
         }
 
-        IntentFilter filter = new IntentFilter();
-        filter.addAction(Intent.ACTION_POWER_CONNECTED);
-        filter.addAction(Intent.ACTION_POWER_DISCONNECTED);
-        filter.addAction("android.hardware.usb.action.USB_STATE");
-        ContextCompat.registerReceiver(this, usbHardwareReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
+        registerUsbReceiver();
 
         registerWifiCallback();
         syncEndpointDiscovery();
@@ -515,6 +512,7 @@ public class MainActivity extends AppCompatActivity {
             endpointResolver.stop();
         }
         unregisterWifiCallback();
+        unregisterUsbReceiver();
         super.onDestroy();
     }
 
@@ -539,11 +537,7 @@ public class MainActivity extends AppCompatActivity {
         }
 
         unregisterWifiCallback();
-
-        try {
-            unregisterReceiver(usbHardwareReceiver);
-        } catch (Exception ignored) {
-        }
+        unregisterUsbReceiver();
     }
 
     private void registerWifiCallback() {
@@ -572,6 +566,28 @@ public class MainActivity extends AppCompatActivity {
         } catch (Exception ignored) {
         }
         isWifiCallbackRegistered = false;
+    }
+
+    private void registerUsbReceiver() {
+        if (isUsbReceiverRegistered) return;
+        IntentFilter filter = new IntentFilter();
+        filter.addAction(Intent.ACTION_POWER_CONNECTED);
+        filter.addAction(Intent.ACTION_POWER_DISCONNECTED);
+        filter.addAction("android.hardware.usb.action.USB_STATE");
+        try {
+            ContextCompat.registerReceiver(this, usbHardwareReceiver, filter, ContextCompat.RECEIVER_EXPORTED);
+            isUsbReceiverRegistered = true;
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void unregisterUsbReceiver() {
+        if (!isUsbReceiverRegistered) return;
+        try {
+            unregisterReceiver(usbHardwareReceiver);
+        } catch (Exception ignored) {
+        }
+        isUsbReceiverRegistered = false;
     }
 
     private void syncEndpointDiscovery() {
@@ -761,11 +777,15 @@ public class MainActivity extends AppCompatActivity {
     private void copyToClipboard(@NonNull String text, String confirmationMessage) {
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         if (clipboard != null) {
-            ClipData clip = ClipData.newPlainText("ADB Command", text);
-            clipboard.setPrimaryClip(clip);
-            // On Android 13+ (API 33+), the OS automatically renders a visual clipboard confirmation chip.
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                showSnackbar(confirmationMessage);
+            try {
+                ClipData clip = ClipData.newPlainText("ADB Command", text);
+                clipboard.setPrimaryClip(clip);
+                // On Android 13+ (API 33+), the OS automatically renders a visual clipboard confirmation chip.
+                if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                    showSnackbar(confirmationMessage);
+                }
+            } catch (Exception e) {
+                showSnackbar("Failed to copy to clipboard");
             }
         }
     }

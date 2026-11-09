@@ -28,6 +28,7 @@ public final class SamsungBlockerHelper {
     }
 
     public static int getAutoBlockerState(Context context) {
+        if (context == null) return AUTO_BLOCKER_NOT_SUPPORTED;
         try {
             PackageManager pm = context.getPackageManager();
             int matchFlags = PackageManager.MATCH_DISABLED_COMPONENTS | PackageManager.MATCH_UNINSTALLED_PACKAGES;
@@ -39,6 +40,8 @@ public final class SamsungBlockerHelper {
                 return AUTO_BLOCKER_FROZEN;
             }
         } catch (PackageManager.NameNotFoundException ignored) {
+            return AUTO_BLOCKER_NOT_SUPPORTED;
+        } catch (Exception ignored) {
             return AUTO_BLOCKER_NOT_SUPPORTED;
         }
 
