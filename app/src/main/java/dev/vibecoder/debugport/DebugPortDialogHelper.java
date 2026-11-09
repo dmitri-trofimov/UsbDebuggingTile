@@ -23,6 +23,7 @@ public final class DebugPortDialogHelper {
         void onCopyToClipboard(String text, String message);
         void onShareText(String text, String title);
         void onExportScriptRequested();
+        void onPermissionHelpRequested();
     }
 
     private DebugPortDialogHelper() {
@@ -195,7 +196,13 @@ public final class DebugPortDialogHelper {
         }
 
         if (btnSheetHelp != null) {
-            btnSheetHelp.setOnClickListener(v -> showPermissionHelpDialog(activity));
+            btnSheetHelp.setOnClickListener(v -> {
+                if (listener != null) {
+                    listener.onPermissionHelpRequested();
+                } else {
+                    showPermissionHelpDialog(activity);
+                }
+            });
         }
 
         if (btnSheetExportBat != null) {

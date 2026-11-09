@@ -6,6 +6,7 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
@@ -51,6 +52,7 @@ public class UsbSectionController {
     private final TextView textAutoDisableStatus;
 
     private boolean isSyncingSlider = false;
+    private boolean isUsbConnectedCached = false;
 
     public UsbSectionController(View root, Listener listener) {
         this.context = root.getContext();
@@ -111,15 +113,27 @@ public class UsbSectionController {
                 if (textTimeoutValue != null) {
                     textTimeoutValue.setText(AutoDisableManager.formatTimeout(mins));
                 }
-                if (fromUser && !isSyncingSlider) {
-                    AutoDisableManager.setTimeoutMinutes(context, mins);
-                    updateCountdown();
+            });
+
+            sliderTimeout.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+                @Override
+                public void onStartTrackingTouch(@NonNull Slider slider) {}
+
+                @Override
+                public void onStopTrackingTouch(@NonNull Slider slider) {
+                    if (!isSyncingSlider) {
+                        int idx = Math.round(slider.getValue());
+                        int mins = AutoDisableManager.getTimeoutForIndex(idx);
+                        AutoDisableManager.setTimeoutMinutes(context, mins);
+                        updateCountdown();
+                    }
                 }
             });
         }
     }
 
     public void updateUi(boolean isUsbAdbOn, boolean allSystemsReady) {
+        this.isUsbConnectedCached = AutoDisableManager.isUsbConnected(context);
         int usbAccent = ContextCompat.getColor(context, R.color.usb_accent);
         int onUsbAccent = ContextCompat.getColor(context, R.color.on_usb_accent);
         int usbAccentContainer = ContextCompat.getColor(context, R.color.usb_accent_container);
@@ -277,7 +291,7 @@ public class UsbSectionController {
             return;
         }
 
-        boolean isUsbConnected = AutoDisableManager.isUsbConnected(context);
+        boolean isUsbConnected = isUsbConnectedCached;
         if (isUsbConnected) {
             textAutoDisableStatus.setText(R.string.auto_lock_cable_connected);
             textAutoDisableStatus.setTextColor(usbAccent);

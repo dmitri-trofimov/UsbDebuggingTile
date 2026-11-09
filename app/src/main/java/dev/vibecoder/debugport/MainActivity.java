@@ -118,6 +118,11 @@ public class MainActivity extends AppCompatActivity {
                 public void onExportScriptRequested() {
                     triggerExportBatchScript(null);
                 }
+
+                @Override
+                public void onPermissionHelpRequested() {
+                    showPermissionHelpDialog();
+                }
             };
 
     private final Runnable countdownRunnable = new Runnable() {
@@ -611,7 +616,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (!isWirelessOn && !AdbSettingsHelper.isWifiConnected(this)) {
             Snackbar.make(findViewById(R.id.coordinatorLayout),
-                            "Connect to a Wi-Fi network first", Snackbar.LENGTH_LONG)
+                            getString(R.string.msg_connect_wifi_first), Snackbar.LENGTH_LONG)
                     .setAction("WI-FI", v -> AdbSettingsHelper.openWifiSettings(this))
                     .show();
             return;

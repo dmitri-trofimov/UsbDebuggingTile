@@ -39,6 +39,7 @@ public class WirelessEndpointResolver {
     private boolean isResolving = false;
     private int sessionId = 0;
     private int currentResolveSeq = 0;
+    private int discoveryRetryCount = 0;
     private String activeServiceName = null;
     private final Queue<NsdServiceInfo> pendingResolves = new ArrayDeque<>();
     private final Set<String> retriedServiceNames = new HashSet<>();
@@ -84,6 +85,7 @@ public class WirelessEndpointResolver {
         }
 
         final int currentSession = ++sessionId;
+        discoveryRetryCount = 0;
 
         // Report current Wi-Fi IPv4 immediately (plus cached port if still valid for same IP)
         String currentIp = AdbSettingsHelper.getWifiIpv4Address(appContext);
@@ -122,12 +124,14 @@ public class WirelessEndpointResolver {
                     if (currentSession != sessionId) return;
                     isDiscovering = false;
                     releaseMulticastLock();
-                    if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE) {
+                    if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE && discoveryRetryCount < 3) {
+                        discoveryRetryCount++;
+                        final int attempt = discoveryRetryCount;
                         mainHandler.postDelayed(() -> {
                             if (currentSession == sessionId && !isDiscovering) {
                                 start();
                             }
-                        }, 500);
+                        }, 500L * attempt);
                     }
                 });
             }
@@ -146,6 +150,7 @@ public class WirelessEndpointResolver {
                 mainHandler.post(() -> {
                     if (currentSession == sessionId) {
                         isDiscovering = true;
+                        discoveryRetryCount = 0;
                     } else {
                         try {
                             nsdManager.stopServiceDiscovery(this);

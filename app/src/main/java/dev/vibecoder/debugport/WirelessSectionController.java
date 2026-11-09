@@ -6,6 +6,7 @@ import android.view.View;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
@@ -171,9 +172,20 @@ public class WirelessSectionController {
                 if (textWirelessTimeoutValue != null) {
                     textWirelessTimeoutValue.setText(WirelessAutoDisableManager.formatTimeout(mins));
                 }
-                if (fromUser && !isSyncingSlider) {
-                    WirelessAutoDisableManager.setTimeoutMinutes(context, mins);
-                    updateCountdown();
+            });
+
+            sliderWirelessTimeout.addOnSliderTouchListener(new Slider.OnSliderTouchListener() {
+                @Override
+                public void onStartTrackingTouch(@NonNull Slider slider) {}
+
+                @Override
+                public void onStopTrackingTouch(@NonNull Slider slider) {
+                    if (!isSyncingSlider) {
+                        int idx = Math.round(slider.getValue());
+                        int mins = WirelessAutoDisableManager.getTimeoutForIndex(idx);
+                        WirelessAutoDisableManager.setTimeoutMinutes(context, mins);
+                        updateCountdown();
+                    }
                 }
             });
         }

@@ -93,6 +93,28 @@ public class SetupAndBlockerTest {
     }
 
     @Test
+    public void testDialogActionListenerInterface() {
+        final boolean[] helpCalled = new boolean[]{false};
+        DebugPortDialogHelper.DialogActionListener listener = new DebugPortDialogHelper.DialogActionListener() {
+            @Override
+            public void onCopyToClipboard(String text, String message) {}
+
+            @Override
+            public void onShareText(String text, String title) {}
+
+            @Override
+            public void onExportScriptRequested() {}
+
+            @Override
+            public void onPermissionHelpRequested() {
+                helpCalled[0] = true;
+            }
+        };
+        listener.onPermissionHelpRequested();
+        assertTrue(helpCalled[0]);
+    }
+
+    @Test
     public void testAutoDisableManagerConstants() {
         assertEquals("usb_debug_prefs", AutoDisableManager.PREFS_NAME);
         assertEquals("key_auto_disable_enabled", AutoDisableManager.KEY_AUTO_DISABLE_ENABLED);

@@ -63,7 +63,9 @@ public class AutoDisableManager {
     }
 
     public static Context getSafeContext(Context context) {
-        Context deviceContext = context.createDeviceProtectedStorageContext();
+        Context deviceContext = context.isDeviceProtectedStorage()
+                ? context
+                : context.createDeviceProtectedStorageContext();
         if (!sPrefsMigrated) {
             synchronized (AutoDisableManager.class) {
                 if (!sPrefsMigrated) {

@@ -254,8 +254,9 @@ public final class SetupScriptExporter {
             Snackbar.make(targetView, "Exporting " + baseName + " (.bat & .sh)...", Snackbar.LENGTH_SHORT).show();
         }
 
+        Context appContext = activity.getApplicationContext();
         executor.execute(() -> {
-            ContentResolver resolver = activity.getContentResolver();
+            ContentResolver resolver = appContext.getContentResolver();
             String savedBat = writeToDownloads(resolver, baseName + ".bat", "application/x-bat", batContent);
             String savedSh = writeToDownloads(resolver, baseName + ".sh", "application/x-sh", shContent);
             boolean anySuccess = savedBat != null || savedSh != null;

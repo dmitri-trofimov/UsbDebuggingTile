@@ -246,6 +246,17 @@ public class AdbControlProvider extends ContentProvider {
         result.putBoolean("wireless_auto_lock_enabled", wirelessAuto);
         result.putInt("wireless_timeout_minutes", WirelessAutoDisableManager.getTimeoutMinutes(context));
         result.putInt("wireless_remaining_seconds", WirelessAutoDisableManager.getRemainingSeconds(context));
+
+        String ip = WirelessEndpointResolver.getCachedIp();
+        if (ip == null && wirelessOn) {
+            ip = AdbSettingsHelper.getWifiIpv4Address(context);
+        }
+        int port = WirelessEndpointResolver.getCachedPort();
+        result.putString("wireless_ip", ip != null ? ip : "");
+        result.putInt("wireless_port", port);
+        if (ip != null && port > 0) {
+            result.putString("wireless_connect_cmd", "adb connect " + ip + ":" + port);
+        }
         return result;
     }
 
