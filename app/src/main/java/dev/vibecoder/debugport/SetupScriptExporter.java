@@ -115,7 +115,10 @@ public final class SetupScriptExporter {
             "echo.\r\n" +
             "echo [1/2] Checking Samsung Auto Blocker...\r\n" +
             "set \"RAMPART_FOUND=\"\r\n" +
-            "for /f \"usebackq delims=\" %%i in (`\"\"%ADB_BIN%\" -d shell pm path com.samsung.android.rampart 2^>nul ^| findstr /c:\"package:\"\"`) do set \"RAMPART_FOUND=1\"\r\n" +
+            "\"%ADB_BIN%\" -d shell pm path com.samsung.android.rampart 2>nul | findstr /c:\"package:\" >nul\r\n" +
+            "if %ERRORLEVEL% EQU 0 (\r\n" +
+            "    set \"RAMPART_FOUND=1\"\r\n" +
+            ")\r\n" +
             "if defined RAMPART_FOUND (\r\n" +
             "    echo Disabling Samsung Auto Blocker...\r\n" +
             "    \"%ADB_BIN%\" -d shell pm disable-user --user 0 com.samsung.android.rampart\r\n" +

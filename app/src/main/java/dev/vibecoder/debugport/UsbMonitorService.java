@@ -39,6 +39,7 @@ public class UsbMonitorService extends Service {
             if (intent == null) return;
             Log.d(TAG, "Dynamic USB broadcast received: " + intent.getAction());
             AutoDisableManager.updateAutoDisableState(context);
+            updateNotification();
         }
     };
 

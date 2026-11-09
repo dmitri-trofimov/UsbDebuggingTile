@@ -35,8 +35,8 @@ public class SetupAndBlockerTest {
         assertNotNull(SetupScriptExporter.BAT_SETUP_SCRIPT);
         assertTrue(SetupScriptExporter.BAT_SETUP_SCRIPT.contains("com.samsung.android.rampart"));
         assertTrue(SetupScriptExporter.BAT_SETUP_SCRIPT.contains("dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS"));
-        assertTrue("Batch setup script must use usebackq to avoid cmd.exe quoting stripping bug",
-                SetupScriptExporter.BAT_SETUP_SCRIPT.contains("usebackq"));
+        assertTrue("Batch setup script must check rampart package via findstr",
+                SetupScriptExporter.BAT_SETUP_SCRIPT.contains("findstr /c:\"package:\""));
 
         // Verify shell script contents (macOS / Linux)
         assertNotNull(SetupScriptExporter.SH_GRANT_SCRIPT);

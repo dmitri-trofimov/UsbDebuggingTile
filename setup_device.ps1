@@ -19,10 +19,11 @@ if ($LASTEXITCODE -ne 0) {
     exit 1
 }
 
-$state = & $adbCmd -d get-state 2>$null
+$state = (& $adbCmd -d get-state 2>$null)
+if ($state) { $state = $state.Trim() }
 Write-Host "Device state: $state"
-if ($state -notmatch "device") {
-    Write-Error "Device is not in 'device' state (may need RSA authorization on phone screen)."
+if ($state -ne "device") {
+    Write-Error "Device is not in 'device' state (currently '$state' - may need RSA authorization on phone screen)."
     exit 1
 }
 

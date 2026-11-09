@@ -49,9 +49,12 @@ public class AutoDisableManager {
             synchronized (AutoDisableManager.class) {
                 if (sCachedBootCount == -1) {
                     try {
-                        sCachedBootCount = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -2);
+                        int val = Settings.Global.getInt(context.getContentResolver(), Settings.Global.BOOT_COUNT, -2);
+                        if (val >= 0) {
+                            sCachedBootCount = val;
+                        }
                     } catch (Exception ignored) {
-                        sCachedBootCount = -2;
+                        // Do not poison the cache with -2 on transient failure; allow future calls to retry
                     }
                 }
             }

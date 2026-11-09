@@ -62,7 +62,7 @@ public final class AdbSettingsHelper {
     }
 
     public static boolean isWirelessAdbSupported() {
-        return true;
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.R;
     }
 
     public static boolean isWirelessAdbEnabled(Context context) {

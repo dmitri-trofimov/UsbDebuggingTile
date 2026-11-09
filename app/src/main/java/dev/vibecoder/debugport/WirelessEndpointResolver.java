@@ -279,8 +279,9 @@ public class WirelessEndpointResolver {
                                 pendingResolves.offer(serviceInfo);
                                 drainResolveQueue(expectedSession);
                             }, 250);
+                        } else {
+                            drainResolveQueue(expectedSession);
                         }
-                        drainResolveQueue(expectedSession);
                     });
                 }
 
