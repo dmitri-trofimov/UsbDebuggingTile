@@ -33,8 +33,7 @@
             android:layout_height="wrap_content"
             android:orientation="vertical"
             android:paddingHorizontal="16dp"
-            android:paddingTop="4dp"
-            android:animateLayoutChanges="true">
+            android:paddingTop="4dp">
 
             <!-- ===================================================================== -->
             <!-- GROUP 1: USB DEBUGGING + AUTO-LOCK ON DISCONNECT (Segmented Capsule)  -->

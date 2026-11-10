@@ -1,12 +1,20 @@
 package dev.vibecoder.debugport;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
+import androidx.transition.AutoTransition;
+import androidx.transition.TransitionManager;
 
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
@@ -66,6 +74,21 @@ public class WirelessSectionController {
     private String currentWifiIp = null;
     private int currentWifiPort = -1;
 
+    private Boolean lastWirelessAdbState = null;
+    private ValueAnimator heroColorAnimator = null;
+    private int currentHeroCardBg;
+    private int currentSquircleBg;
+    private int currentIconTint;
+    private int currentTitleColor;
+    private int currentSubtitleColor;
+    private int currentSubstripIconTint;
+    private int currentSubstripTextColor;
+
+    private Boolean lastWirelessAutoDisableState = null;
+    private ValueAnimator wirelessAutoDisableColorAnimator = null;
+    private int currentWirelessAutoDisableIconBg;
+    private int currentWirelessAutoDisableIconTint;
+
     public WirelessSectionController(View root, Listener listener) {
         this.context = root.getContext();
         this.listener = listener;
@@ -97,6 +120,36 @@ public class WirelessSectionController {
         badgeWirelessTimeoutValue = root.findViewById(R.id.badgeWirelessTimeoutValue);
         textWirelessTimeoutValue = root.findViewById(R.id.textWirelessTimeoutValue);
         textWirelessAutoDisableStatus = root.findViewById(R.id.textWirelessAutoDisableStatus);
+
+        if (cardWirelessHero != null) {
+            cardWirelessHero.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {}
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    if (heroColorAnimator != null) {
+                        heroColorAnimator.cancel();
+                        heroColorAnimator = null;
+                    }
+                }
+            });
+        }
+
+        if (cardWirelessAutoDisableContainer != null) {
+            cardWirelessAutoDisableContainer.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {}
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    if (wirelessAutoDisableColorAnimator != null) {
+                        wirelessAutoDisableColorAnimator.cancel();
+                        wirelessAutoDisableColorAnimator = null;
+                    }
+                }
+            });
+        }
 
         setupListeners(root);
     }
@@ -260,92 +313,129 @@ public class WirelessSectionController {
             switchWirelessHeroAdb.setChecked(isWirelessOn);
         }
 
+        final int targetHeroCardBg = isWirelessOn ? wirelessAccentContainer : colorSurfaceContainerHigh;
+        final int targetSquircleBg = isWirelessOn ? wirelessAccent : colorSurfaceContainerHighest;
+        final int targetIconTint = isWirelessOn ? onWirelessAccent : colorOnSurfaceVariant;
+        final int targetTitleColor = isWirelessOn ? onWirelessAccentContainer : colorOnSurface;
+        final int targetSubtitleColor = isWirelessOn ? onWirelessAccentContainer : colorOnSurfaceVariant;
+        final int targetSubstripIconTint;
         if (isWirelessOn) {
-            if (cardWirelessHero != null) cardWirelessHero.setCardBackgroundColor(wirelessAccentContainer);
-            if (textWirelessHeroTitle != null) textWirelessHeroTitle.setTextColor(onWirelessAccentContainer);
-            if (textWirelessHeroSubtitle != null) {
-                textWirelessHeroSubtitle.setTextColor(onWirelessAccentContainer);
-                textWirelessHeroSubtitle.setText(R.string.hero_wireless_on);
-            }
-
-            if (cardWirelessIconSquircle != null) cardWirelessIconSquircle.setCardBackgroundColor(wirelessAccent);
-            if (iconWirelessHeroAdb != null) iconWirelessHeroAdb.setColorFilter(onWirelessAccent);
-
-            if (layoutWirelessHeroSubstrip != null) {
-                layoutWirelessHeroSubstrip.setVisibility(View.VISIBLE);
-                if (allSystemsReady) {
-                    if (iconWirelessHeroSubstrip != null) {
-                        iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_check_circle);
-                        iconWirelessHeroSubstrip.setColorFilter(onWirelessAccentContainer);
-                    }
-                    if (textWirelessHeroSubstrip != null) {
-                        textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_active);
-                        textWirelessHeroSubstrip.setTextColor(onWirelessAccentContainer);
-                    }
-                } else {
-                    if (iconWirelessHeroSubstrip != null) {
-                        iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
-                        iconWirelessHeroSubstrip.setColorFilter(onWirelessAccentContainer);
-                    }
-                    if (textWirelessHeroSubstrip != null) {
-                        textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_action);
-                        textWirelessHeroSubstrip.setTextColor(onWirelessAccentContainer);
-                    }
-                }
-            }
-
-            if (cardWirelessEndpoint != null) {
-                cardWirelessEndpoint.setVisibility(View.VISIBLE);
-                updateEndpointUi();
-            }
+            targetSubstripIconTint = onWirelessAccentContainer;
+        } else if (!allSystemsReady) {
+            targetSubstripIconTint = colorError;
+        } else if (!isWifiConnected) {
+            targetSubstripIconTint = colorOnSurfaceVariant;
         } else {
-            if (cardWirelessHero != null) cardWirelessHero.setCardBackgroundColor(colorSurfaceContainerHigh);
-            if (textWirelessHeroTitle != null) textWirelessHeroTitle.setTextColor(colorOnSurface);
-            if (textWirelessHeroSubtitle != null) {
-                textWirelessHeroSubtitle.setTextColor(colorOnSurfaceVariant);
+            targetSubstripIconTint = colorSecondary;
+        }
+        final int targetSubstripTextColor = isWirelessOn ? onWirelessAccentContainer : colorOnSurfaceVariant;
+
+        if (textWirelessHeroTitle != null) {
+            textWirelessHeroTitle.setText(R.string.hero_wireless_title);
+        }
+        if (textWirelessHeroSubtitle != null) {
+            if (isWirelessOn) {
+                textWirelessHeroSubtitle.setText(R.string.hero_wireless_on);
+            } else {
                 textWirelessHeroSubtitle.setText(isWifiConnected
                         ? context.getString(R.string.hero_wireless_off_ready)
                         : context.getString(R.string.hero_wireless_off_no_wifi));
             }
+        }
 
-            if (cardWirelessIconSquircle != null) cardWirelessIconSquircle.setCardBackgroundColor(colorSurfaceContainerHighest);
-            if (iconWirelessHeroAdb != null) iconWirelessHeroAdb.setColorFilter(colorOnSurfaceVariant);
-
-            if (layoutWirelessHeroSubstrip != null) {
-                layoutWirelessHeroSubstrip.setVisibility(View.VISIBLE);
+        if (layoutWirelessHeroSubstrip != null) {
+            layoutWirelessHeroSubstrip.setVisibility(View.VISIBLE);
+            if (isWirelessOn) {
+                if (iconWirelessHeroSubstrip != null) {
+                    iconWirelessHeroSubstrip.setImageResource(allSystemsReady ? R.drawable.ic_check_circle : R.drawable.ic_error_outline);
+                }
+                if (textWirelessHeroSubstrip != null) {
+                    textWirelessHeroSubstrip.setText(allSystemsReady ? R.string.hero_wireless_substrip_active : R.string.hero_wireless_substrip_action);
+                }
+            } else {
                 if (!allSystemsReady) {
-                    if (iconWirelessHeroSubstrip != null) {
-                        iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
-                        iconWirelessHeroSubstrip.setColorFilter(colorError);
-                    }
-                    if (textWirelessHeroSubstrip != null) {
-                        textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_setup);
-                        textWirelessHeroSubstrip.setTextColor(colorOnSurfaceVariant);
-                    }
+                    if (iconWirelessHeroSubstrip != null) iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
+                    if (textWirelessHeroSubstrip != null) textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_setup);
                 } else if (!isWifiConnected) {
-                    if (iconWirelessHeroSubstrip != null) {
-                        iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
-                        iconWirelessHeroSubstrip.setColorFilter(colorOnSurfaceVariant);
-                    }
-                    if (textWirelessHeroSubstrip != null) {
-                        textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_need_wifi);
-                        textWirelessHeroSubstrip.setTextColor(colorOnSurfaceVariant);
-                    }
+                    if (iconWirelessHeroSubstrip != null) iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
+                    if (textWirelessHeroSubstrip != null) textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_need_wifi);
                 } else {
-                    if (iconWirelessHeroSubstrip != null) {
-                        iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_check_circle);
-                        iconWirelessHeroSubstrip.setColorFilter(colorSecondary);
-                    }
-                    if (textWirelessHeroSubstrip != null) {
-                        textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_tap_to_enable);
-                        textWirelessHeroSubstrip.setTextColor(colorOnSurfaceVariant);
-                    }
+                    if (iconWirelessHeroSubstrip != null) iconWirelessHeroSubstrip.setImageResource(R.drawable.ic_check_circle);
+                    if (textWirelessHeroSubstrip != null) textWirelessHeroSubstrip.setText(R.string.hero_wireless_substrip_tap_to_enable);
+                }
+            }
+        }
+
+        if (lastWirelessAdbState == null) {
+            if (cardWirelessEndpoint != null) {
+                cardWirelessEndpoint.setVisibility(isWirelessOn ? View.VISIBLE : View.GONE);
+                if (isWirelessOn) {
+                    updateEndpointUi();
+                }
+            }
+            applyHeroColors(targetHeroCardBg, targetSquircleBg, targetIconTint,
+                    targetTitleColor, targetSubtitleColor, targetSubstripIconTint, targetSubstripTextColor);
+            lastWirelessAdbState = isWirelessOn;
+        } else if (lastWirelessAdbState != isWirelessOn) {
+            if (cardWirelessHero != null && cardWirelessHero.getParent() instanceof ViewGroup) {
+                AutoTransition layoutTransition = new AutoTransition();
+                layoutTransition.setOrdering(AutoTransition.ORDERING_TOGETHER);
+                layoutTransition.setDuration(250);
+                layoutTransition.setInterpolator(new FastOutSlowInInterpolator());
+                TransitionManager.beginDelayedTransition((ViewGroup) cardWirelessHero.getParent(), layoutTransition);
+            }
+            if (cardWirelessEndpoint != null) {
+                cardWirelessEndpoint.setVisibility(isWirelessOn ? View.VISIBLE : View.GONE);
+                if (isWirelessOn) {
+                    updateEndpointUi();
                 }
             }
 
-            if (cardWirelessEndpoint != null) {
-                cardWirelessEndpoint.setVisibility(View.GONE);
+            if (heroColorAnimator != null) {
+                heroColorAnimator.cancel();
             }
+
+            final int fromHeroCardBg = currentHeroCardBg;
+            final int fromSquircleBg = currentSquircleBg;
+            final int fromIconTint = currentIconTint;
+            final int fromTitleColor = currentTitleColor;
+            final int fromSubtitleColor = currentSubtitleColor;
+            final int fromSubstripIconTint = currentSubstripIconTint;
+            final int fromSubstripTextColor = currentSubstripTextColor;
+
+            final ArgbEvaluator evaluator = new ArgbEvaluator();
+            heroColorAnimator = ValueAnimator.ofFloat(0f, 1f);
+            heroColorAnimator.setDuration(250);
+            heroColorAnimator.setInterpolator(new FastOutSlowInInterpolator());
+            heroColorAnimator.addUpdateListener(animation -> {
+                float fraction = animation.getAnimatedFraction();
+                applyHeroColors(
+                        (int) evaluator.evaluate(fraction, fromHeroCardBg, targetHeroCardBg),
+                        (int) evaluator.evaluate(fraction, fromSquircleBg, targetSquircleBg),
+                        (int) evaluator.evaluate(fraction, fromIconTint, targetIconTint),
+                        (int) evaluator.evaluate(fraction, fromTitleColor, targetTitleColor),
+                        (int) evaluator.evaluate(fraction, fromSubtitleColor, targetSubtitleColor),
+                        (int) evaluator.evaluate(fraction, fromSubstripIconTint, targetSubstripIconTint),
+                        (int) evaluator.evaluate(fraction, fromSubstripTextColor, targetSubstripTextColor)
+                );
+            });
+            heroColorAnimator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    heroColorAnimator = null;
+                }
+            });
+            heroColorAnimator.start();
+            lastWirelessAdbState = isWirelessOn;
+        } else if (heroColorAnimator == null) {
+            if (cardWirelessEndpoint != null) {
+                cardWirelessEndpoint.setVisibility(isWirelessOn ? View.VISIBLE : View.GONE);
+                if (isWirelessOn) {
+                    updateEndpointUi();
+                }
+            }
+            applyHeroColors(targetHeroCardBg, targetSquircleBg, targetIconTint,
+                    targetTitleColor, targetSubtitleColor, targetSubstripIconTint, targetSubstripTextColor);
         }
 
         int subAccent = isWirelessOn ? wirelessAccent : colorSecondary;
@@ -355,6 +445,26 @@ public class WirelessSectionController {
 
         updateAutoDisableUi(subAccent, subOnAccent, subContainer, subOnContainer,
                 colorSurfaceContainerHighest, colorOnSurfaceVariant, colorOutlineVariant, colorOutline);
+    }
+
+    private void applyHeroColors(int cardBg, int squircleBg, int iconTint,
+                                 int titleColor, int subtitleColor,
+                                 int substripIconTint, int substripTextColor) {
+        currentHeroCardBg = cardBg;
+        currentSquircleBg = squircleBg;
+        currentIconTint = iconTint;
+        currentTitleColor = titleColor;
+        currentSubtitleColor = subtitleColor;
+        currentSubstripIconTint = substripIconTint;
+        currentSubstripTextColor = substripTextColor;
+
+        if (cardWirelessHero != null) cardWirelessHero.setCardBackgroundColor(cardBg);
+        if (cardWirelessIconSquircle != null) cardWirelessIconSquircle.setCardBackgroundColor(squircleBg);
+        if (iconWirelessHeroAdb != null) iconWirelessHeroAdb.setColorFilter(iconTint);
+        if (textWirelessHeroTitle != null) textWirelessHeroTitle.setTextColor(titleColor);
+        if (textWirelessHeroSubtitle != null) textWirelessHeroSubtitle.setTextColor(subtitleColor);
+        if (iconWirelessHeroSubstrip != null) iconWirelessHeroSubstrip.setColorFilter(substripIconTint);
+        if (textWirelessHeroSubstrip != null) textWirelessHeroSubstrip.setTextColor(substripTextColor);
     }
 
     public void updateEndpointUi() {
@@ -404,14 +514,59 @@ public class WirelessSectionController {
             }
         });
 
-        if (isAutoDisableOn) {
-            if (cardIconWirelessAutoDisable != null) cardIconWirelessAutoDisable.setCardBackgroundColor(accentContainer);
-            if (iconWirelessAutoDisable != null) iconWirelessAutoDisable.setColorFilter(onAccentContainer);
-            if (layoutWirelessAutoDisableDetails != null) layoutWirelessAutoDisableDetails.setVisibility(View.VISIBLE);
-        } else {
-            if (cardIconWirelessAutoDisable != null) cardIconWirelessAutoDisable.setCardBackgroundColor(colorSurfaceContainerHighest);
-            if (iconWirelessAutoDisable != null) iconWirelessAutoDisable.setColorFilter(colorOnSurfaceVariant);
-            if (layoutWirelessAutoDisableDetails != null) layoutWirelessAutoDisableDetails.setVisibility(View.GONE);
+        final int targetAutoDisableIconBg = isAutoDisableOn ? accentContainer : colorSurfaceContainerHighest;
+        final int targetAutoDisableIconTint = isAutoDisableOn ? onAccentContainer : colorOnSurfaceVariant;
+
+        if (lastWirelessAutoDisableState == null) {
+            if (layoutWirelessAutoDisableDetails != null) {
+                layoutWirelessAutoDisableDetails.setVisibility(isAutoDisableOn ? View.VISIBLE : View.GONE);
+            }
+            if (cardIconWirelessAutoDisable != null) cardIconWirelessAutoDisable.setCardBackgroundColor(targetAutoDisableIconBg);
+            if (iconWirelessAutoDisable != null) iconWirelessAutoDisable.setColorFilter(targetAutoDisableIconTint);
+            currentWirelessAutoDisableIconBg = targetAutoDisableIconBg;
+            currentWirelessAutoDisableIconTint = targetAutoDisableIconTint;
+            lastWirelessAutoDisableState = isAutoDisableOn;
+        } else if (lastWirelessAutoDisableState != isAutoDisableOn) {
+            if (cardWirelessAutoDisableContainer != null && cardWirelessAutoDisableContainer.getParent() instanceof ViewGroup) {
+                AutoTransition transition = new AutoTransition();
+                transition.setOrdering(AutoTransition.ORDERING_TOGETHER);
+                transition.setDuration(250);
+                transition.setInterpolator(new FastOutSlowInInterpolator());
+                TransitionManager.beginDelayedTransition((ViewGroup) cardWirelessAutoDisableContainer.getParent(), transition);
+            }
+            if (layoutWirelessAutoDisableDetails != null) {
+                layoutWirelessAutoDisableDetails.setVisibility(isAutoDisableOn ? View.VISIBLE : View.GONE);
+            }
+
+            if (wirelessAutoDisableColorAnimator != null) {
+                wirelessAutoDisableColorAnimator.cancel();
+            }
+            final int fromBg = currentWirelessAutoDisableIconBg;
+            final int fromTint = currentWirelessAutoDisableIconTint;
+            final ArgbEvaluator evaluator = new ArgbEvaluator();
+            wirelessAutoDisableColorAnimator = ValueAnimator.ofFloat(0f, 1f);
+            wirelessAutoDisableColorAnimator.setDuration(250);
+            wirelessAutoDisableColorAnimator.setInterpolator(new FastOutSlowInInterpolator());
+            wirelessAutoDisableColorAnimator.addUpdateListener(anim -> {
+                float frac = anim.getAnimatedFraction();
+                currentWirelessAutoDisableIconBg = (int) evaluator.evaluate(frac, fromBg, targetAutoDisableIconBg);
+                currentWirelessAutoDisableIconTint = (int) evaluator.evaluate(frac, fromTint, targetAutoDisableIconTint);
+                if (cardIconWirelessAutoDisable != null) cardIconWirelessAutoDisable.setCardBackgroundColor(currentWirelessAutoDisableIconBg);
+                if (iconWirelessAutoDisable != null) iconWirelessAutoDisable.setColorFilter(currentWirelessAutoDisableIconTint);
+            });
+            wirelessAutoDisableColorAnimator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    wirelessAutoDisableColorAnimator = null;
+                }
+            });
+            wirelessAutoDisableColorAnimator.start();
+            lastWirelessAutoDisableState = isAutoDisableOn;
+        } else if (wirelessAutoDisableColorAnimator == null) {
+            if (cardIconWirelessAutoDisable != null) cardIconWirelessAutoDisable.setCardBackgroundColor(targetAutoDisableIconBg);
+            if (iconWirelessAutoDisable != null) iconWirelessAutoDisable.setColorFilter(targetAutoDisableIconTint);
+            currentWirelessAutoDisableIconBg = targetAutoDisableIconBg;
+            currentWirelessAutoDisableIconTint = targetAutoDisableIconTint;
         }
 
         if (sliderWirelessTimeout != null) {

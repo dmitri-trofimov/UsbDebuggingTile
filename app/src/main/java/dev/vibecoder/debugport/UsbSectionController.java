@@ -1,12 +1,20 @@
 package dev.vibecoder.debugport;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.ArgbEvaluator;
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.core.content.ContextCompat;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
+import androidx.transition.AutoTransition;
+import androidx.transition.TransitionManager;
 
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.color.MaterialColors;
@@ -51,6 +59,21 @@ public class UsbSectionController {
 
     private boolean isSyncingSlider = false;
 
+    private Boolean lastUsbAdbState = null;
+    private ValueAnimator heroColorAnimator = null;
+    private int currentHeroCardBg;
+    private int currentSquircleBg;
+    private int currentIconTint;
+    private int currentTitleColor;
+    private int currentSubtitleColor;
+    private int currentSubstripIconTint;
+    private int currentSubstripTextColor;
+
+    private Boolean lastAutoDisableState = null;
+    private ValueAnimator autoDisableColorAnimator = null;
+    private int currentAutoDisableIconBg;
+    private int currentAutoDisableIconTint;
+
     public UsbSectionController(View root, Listener listener) {
         this.context = root.getContext();
         this.listener = listener;
@@ -75,6 +98,36 @@ public class UsbSectionController {
         badgeTimeoutValue = root.findViewById(R.id.badgeTimeoutValue);
         textTimeoutValue = root.findViewById(R.id.textTimeoutValue);
         textAutoDisableStatus = root.findViewById(R.id.textAutoDisableStatus);
+
+        if (cardHero != null) {
+            cardHero.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {}
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    if (heroColorAnimator != null) {
+                        heroColorAnimator.cancel();
+                        heroColorAnimator = null;
+                    }
+                }
+            });
+        }
+
+        if (cardAutoDisableContainer != null) {
+            cardAutoDisableContainer.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {}
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    if (autoDisableColorAnimator != null) {
+                        autoDisableColorAnimator.cancel();
+                        autoDisableColorAnimator = null;
+                    }
+                }
+            });
+        }
 
         setupListeners();
     }
@@ -155,54 +208,81 @@ public class UsbSectionController {
             switchHeroAdb.setChecked(isUsbAdbOn);
         }
 
-        if (isUsbAdbOn) {
-            cardHero.setCardBackgroundColor(usbAccentContainer);
-            textHeroTitle.setTextColor(onUsbAccentContainer);
-            textHeroSubtitle.setTextColor(onUsbAccentContainer);
+        final int targetHeroCardBg = isUsbAdbOn ? usbAccentContainer : colorSurfaceContainerHigh;
+        final int targetSquircleBg = isUsbAdbOn ? usbAccent : colorSurfaceContainerHighest;
+        final int targetIconTint = isUsbAdbOn ? onUsbAccent : colorOnSurfaceVariant;
+        final int targetTitleColor = isUsbAdbOn ? onUsbAccentContainer : colorOnSurface;
+        final int targetSubtitleColor = isUsbAdbOn ? onUsbAccentContainer : colorOnSurfaceVariant;
+        final int targetSubstripIconTint = isUsbAdbOn
+                ? onUsbAccentContainer
+                : (allSystemsReady ? colorSecondary : colorError);
+        final int targetSubstripTextColor = isUsbAdbOn ? onUsbAccentContainer : colorOnSurfaceVariant;
+
+        if (textHeroTitle != null) {
             textHeroTitle.setText(R.string.hero_usb_title);
-            textHeroSubtitle.setText(R.string.hero_usb_on);
+        }
+        if (textHeroSubtitle != null) {
+            textHeroSubtitle.setText(isUsbAdbOn ? R.string.hero_usb_on : R.string.hero_usb_off);
+        }
 
-            cardIconSquircle.setCardBackgroundColor(usbAccent);
-            iconHeroAdb.setColorFilter(onUsbAccent);
-
-            if (layoutHeroSubstrip != null) {
-                layoutHeroSubstrip.setVisibility(View.VISIBLE);
-                if (allSystemsReady) {
-                    iconHeroSubstrip.setImageResource(R.drawable.ic_check_circle);
-                    iconHeroSubstrip.setColorFilter(onUsbAccentContainer);
-                    textHeroSubstrip.setText(R.string.hero_usb_armed_ready);
-                    textHeroSubstrip.setTextColor(onUsbAccentContainer);
+        if (layoutHeroSubstrip != null) {
+            layoutHeroSubstrip.setVisibility(View.VISIBLE);
+            if (iconHeroSubstrip != null) {
+                iconHeroSubstrip.setImageResource(allSystemsReady ? R.drawable.ic_check_circle : R.drawable.ic_error_outline);
+            }
+            if (textHeroSubstrip != null) {
+                if (isUsbAdbOn) {
+                    textHeroSubstrip.setText(allSystemsReady ? R.string.hero_usb_armed_ready : R.string.hero_usb_action_required);
                 } else {
-                    iconHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
-                    iconHeroSubstrip.setColorFilter(onUsbAccentContainer);
-                    textHeroSubstrip.setText(R.string.hero_usb_action_required);
-                    textHeroSubstrip.setTextColor(onUsbAccentContainer);
+                    textHeroSubstrip.setText(allSystemsReady ? R.string.hero_usb_tap_to_enable : R.string.hero_usb_setup_required);
                 }
             }
-        } else {
-            cardHero.setCardBackgroundColor(colorSurfaceContainerHigh);
-            textHeroTitle.setTextColor(colorOnSurface);
-            textHeroSubtitle.setTextColor(colorOnSurfaceVariant);
-            textHeroTitle.setText(R.string.hero_usb_title);
-            textHeroSubtitle.setText(R.string.hero_usb_off);
+        }
 
-            cardIconSquircle.setCardBackgroundColor(colorSurfaceContainerHighest);
-            iconHeroAdb.setColorFilter(colorOnSurfaceVariant);
-
-            if (layoutHeroSubstrip != null) {
-                layoutHeroSubstrip.setVisibility(View.VISIBLE);
-                if (allSystemsReady) {
-                    iconHeroSubstrip.setImageResource(R.drawable.ic_check_circle);
-                    iconHeroSubstrip.setColorFilter(colorSecondary);
-                    textHeroSubstrip.setText(R.string.hero_usb_tap_to_enable);
-                    textHeroSubstrip.setTextColor(colorOnSurfaceVariant);
-                } else {
-                    iconHeroSubstrip.setImageResource(R.drawable.ic_error_outline);
-                    iconHeroSubstrip.setColorFilter(colorError);
-                    textHeroSubstrip.setText(R.string.hero_usb_setup_required);
-                    textHeroSubstrip.setTextColor(colorOnSurfaceVariant);
-                }
+        if (lastUsbAdbState == null) {
+            applyHeroColors(targetHeroCardBg, targetSquircleBg, targetIconTint,
+                    targetTitleColor, targetSubtitleColor, targetSubstripIconTint, targetSubstripTextColor);
+            lastUsbAdbState = isUsbAdbOn;
+        } else if (lastUsbAdbState != isUsbAdbOn) {
+            if (heroColorAnimator != null) {
+                heroColorAnimator.cancel();
             }
+
+            final int fromHeroCardBg = currentHeroCardBg;
+            final int fromSquircleBg = currentSquircleBg;
+            final int fromIconTint = currentIconTint;
+            final int fromTitleColor = currentTitleColor;
+            final int fromSubtitleColor = currentSubtitleColor;
+            final int fromSubstripIconTint = currentSubstripIconTint;
+            final int fromSubstripTextColor = currentSubstripTextColor;
+
+            final ArgbEvaluator evaluator = new ArgbEvaluator();
+            heroColorAnimator = ValueAnimator.ofFloat(0f, 1f);
+            heroColorAnimator.setDuration(250);
+            heroColorAnimator.setInterpolator(new FastOutSlowInInterpolator());
+            heroColorAnimator.addUpdateListener(animation -> {
+                float fraction = animation.getAnimatedFraction();
+                applyHeroColors(
+                        (int) evaluator.evaluate(fraction, fromHeroCardBg, targetHeroCardBg),
+                        (int) evaluator.evaluate(fraction, fromSquircleBg, targetSquircleBg),
+                        (int) evaluator.evaluate(fraction, fromIconTint, targetIconTint),
+                        (int) evaluator.evaluate(fraction, fromTitleColor, targetTitleColor),
+                        (int) evaluator.evaluate(fraction, fromSubtitleColor, targetSubtitleColor),
+                        (int) evaluator.evaluate(fraction, fromSubstripIconTint, targetSubstripIconTint),
+                        (int) evaluator.evaluate(fraction, fromSubstripTextColor, targetSubstripTextColor)
+                );
+            });
+            heroColorAnimator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    heroColorAnimator = null;
+                }
+            });
+            heroColorAnimator.start();
+            lastUsbAdbState = isUsbAdbOn;
+        } else if (heroColorAnimator == null) {
+            applyHeroColors(targetHeroCardBg, targetSquircleBg, targetIconTint,
+                    targetTitleColor, targetSubtitleColor, targetSubstripIconTint, targetSubstripTextColor);
         }
 
         int subAccent = isUsbAdbOn ? usbAccent : colorSecondary;
@@ -212,6 +292,26 @@ public class UsbSectionController {
 
         updateAutoDisableUi(subAccent, subOnAccent, subContainer, subOnContainer,
                 colorSurfaceContainerHighest, colorOnSurfaceVariant, colorOutlineVariant, colorOutline);
+    }
+
+    private void applyHeroColors(int cardBg, int squircleBg, int iconTint,
+                                 int titleColor, int subtitleColor,
+                                 int substripIconTint, int substripTextColor) {
+        currentHeroCardBg = cardBg;
+        currentSquircleBg = squircleBg;
+        currentIconTint = iconTint;
+        currentTitleColor = titleColor;
+        currentSubtitleColor = subtitleColor;
+        currentSubstripIconTint = substripIconTint;
+        currentSubstripTextColor = substripTextColor;
+
+        if (cardHero != null) cardHero.setCardBackgroundColor(cardBg);
+        if (cardIconSquircle != null) cardIconSquircle.setCardBackgroundColor(squircleBg);
+        if (iconHeroAdb != null) iconHeroAdb.setColorFilter(iconTint);
+        if (textHeroTitle != null) textHeroTitle.setTextColor(titleColor);
+        if (textHeroSubtitle != null) textHeroSubtitle.setTextColor(subtitleColor);
+        if (iconHeroSubstrip != null) iconHeroSubstrip.setColorFilter(substripIconTint);
+        if (textHeroSubstrip != null) textHeroSubstrip.setTextColor(substripTextColor);
     }
 
     private void updateAutoDisableUi(int accent, int onAccent, int accentContainer, int onAccentContainer,
@@ -240,14 +340,59 @@ public class UsbSectionController {
             }
         });
 
-        if (isAutoDisableOn) {
-            if (cardIconAutoDisable != null) cardIconAutoDisable.setCardBackgroundColor(accentContainer);
-            if (iconAutoDisable != null) iconAutoDisable.setColorFilter(onAccentContainer);
-            if (layoutAutoDisableDetails != null) layoutAutoDisableDetails.setVisibility(View.VISIBLE);
-        } else {
-            if (cardIconAutoDisable != null) cardIconAutoDisable.setCardBackgroundColor(colorSurfaceContainerHighest);
-            if (iconAutoDisable != null) iconAutoDisable.setColorFilter(colorOnSurfaceVariant);
-            if (layoutAutoDisableDetails != null) layoutAutoDisableDetails.setVisibility(View.GONE);
+        final int targetAutoDisableIconBg = isAutoDisableOn ? accentContainer : colorSurfaceContainerHighest;
+        final int targetAutoDisableIconTint = isAutoDisableOn ? onAccentContainer : colorOnSurfaceVariant;
+
+        if (lastAutoDisableState == null) {
+            if (layoutAutoDisableDetails != null) {
+                layoutAutoDisableDetails.setVisibility(isAutoDisableOn ? View.VISIBLE : View.GONE);
+            }
+            if (cardIconAutoDisable != null) cardIconAutoDisable.setCardBackgroundColor(targetAutoDisableIconBg);
+            if (iconAutoDisable != null) iconAutoDisable.setColorFilter(targetAutoDisableIconTint);
+            currentAutoDisableIconBg = targetAutoDisableIconBg;
+            currentAutoDisableIconTint = targetAutoDisableIconTint;
+            lastAutoDisableState = isAutoDisableOn;
+        } else if (lastAutoDisableState != isAutoDisableOn) {
+            if (cardAutoDisableContainer != null && cardAutoDisableContainer.getParent() instanceof ViewGroup) {
+                AutoTransition transition = new AutoTransition();
+                transition.setOrdering(AutoTransition.ORDERING_TOGETHER);
+                transition.setDuration(250);
+                transition.setInterpolator(new FastOutSlowInInterpolator());
+                TransitionManager.beginDelayedTransition((ViewGroup) cardAutoDisableContainer.getParent(), transition);
+            }
+            if (layoutAutoDisableDetails != null) {
+                layoutAutoDisableDetails.setVisibility(isAutoDisableOn ? View.VISIBLE : View.GONE);
+            }
+
+            if (autoDisableColorAnimator != null) {
+                autoDisableColorAnimator.cancel();
+            }
+            final int fromBg = currentAutoDisableIconBg;
+            final int fromTint = currentAutoDisableIconTint;
+            final ArgbEvaluator evaluator = new ArgbEvaluator();
+            autoDisableColorAnimator = ValueAnimator.ofFloat(0f, 1f);
+            autoDisableColorAnimator.setDuration(250);
+            autoDisableColorAnimator.setInterpolator(new FastOutSlowInInterpolator());
+            autoDisableColorAnimator.addUpdateListener(anim -> {
+                float frac = anim.getAnimatedFraction();
+                currentAutoDisableIconBg = (int) evaluator.evaluate(frac, fromBg, targetAutoDisableIconBg);
+                currentAutoDisableIconTint = (int) evaluator.evaluate(frac, fromTint, targetAutoDisableIconTint);
+                if (cardIconAutoDisable != null) cardIconAutoDisable.setCardBackgroundColor(currentAutoDisableIconBg);
+                if (iconAutoDisable != null) iconAutoDisable.setColorFilter(currentAutoDisableIconTint);
+            });
+            autoDisableColorAnimator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    autoDisableColorAnimator = null;
+                }
+            });
+            autoDisableColorAnimator.start();
+            lastAutoDisableState = isAutoDisableOn;
+        } else if (autoDisableColorAnimator == null) {
+            if (cardIconAutoDisable != null) cardIconAutoDisable.setCardBackgroundColor(targetAutoDisableIconBg);
+            if (iconAutoDisable != null) iconAutoDisable.setColorFilter(targetAutoDisableIconTint);
+            currentAutoDisableIconBg = targetAutoDisableIconBg;
+            currentAutoDisableIconTint = targetAutoDisableIconTint;
         }
 
         if (sliderTimeout != null) {
