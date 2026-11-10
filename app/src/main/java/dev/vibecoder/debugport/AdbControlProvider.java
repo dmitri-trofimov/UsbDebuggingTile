@@ -63,35 +63,40 @@ public class AdbControlProvider extends ContentProvider {
     public Bundle call(@NonNull String method, @Nullable String arg, @Nullable Bundle extras) {
         enforceAdbOrSystemCaller();
 
-        Context context = getContext();
-        Bundle result = new Bundle();
-        if (context == null) {
-            result.putBoolean("ok", false);
-            result.putString("error", "Context unavailable");
-            return result;
-        }
-
-        if (method == null || method.trim().isEmpty()) {
-            result.putBoolean("ok", false);
-            result.putString("error", "Missing method. Expected 'reset' or 'status'.");
-            return result;
-        }
-
-        String normalized = method.trim().toLowerCase(Locale.US);
-
-        switch (normalized) {
-            case "reset":
-            case "heartbeat":
-            case "keepalive":
-                return handleReset(context, arg, extras, result);
-
-            case "status":
-                return handleStatus(context, result);
-
-            default:
+        final long token = Binder.clearCallingIdentity();
+        try {
+            Context context = getContext();
+            Bundle result = new Bundle();
+            if (context == null) {
                 result.putBoolean("ok", false);
-                result.putString("error", "Unknown method '" + method + "'. Expected 'reset' or 'status'.");
+                result.putString("error", "Context unavailable");
                 return result;
+            }
+
+            if (method == null || method.trim().isEmpty()) {
+                result.putBoolean("ok", false);
+                result.putString("error", "Missing method. Expected 'reset' or 'status'.");
+                return result;
+            }
+
+            String normalized = method.trim().toLowerCase(Locale.US);
+
+            switch (normalized) {
+                case "reset":
+                case "heartbeat":
+                case "keepalive":
+                    return handleReset(context, arg, extras, result);
+
+                case "status":
+                    return handleStatus(context, result);
+
+                default:
+                    result.putBoolean("ok", false);
+                    result.putString("error", "Unknown method '" + method + "'. Expected 'reset' or 'status'.");
+                    return result;
+            }
+        } finally {
+            Binder.restoreCallingIdentity(token);
         }
     }
 
@@ -159,16 +164,16 @@ public class AdbControlProvider extends ContentProvider {
             result.putString("message", "USB debugging is currently off");
             return result;
         }
+        int mins = AutoDisableManager.getTimeoutMinutes(context);
+        result.putInt("timeout_minutes", mins);
         if (!usbAuto) {
             result.putBoolean("ok", true);
             result.putInt("remaining_seconds", -1);
-            result.putString("message", "USB auto-lock is disabled; port stays open");
+            result.putString("message", "USB turn-off timer is disabled; port stays open");
             return result;
         }
-        int mins = AutoDisableManager.getTimeoutMinutes(context);
         boolean usbConnected = AutoDisableManager.isUsbConnected(context);
         result.putBoolean("usb_connected", usbConnected);
-        result.putInt("timeout_minutes", mins);
         if (usbConnected) {
             result.putBoolean("ok", true);
             result.putInt("remaining_seconds", -1);
@@ -180,7 +185,7 @@ public class AdbControlProvider extends ContentProvider {
         Log.i(TAG, "USB unplug grace timer reset via ADB shell to " + mins + " min");
         result.putBoolean("ok", true);
         result.putInt("remaining_seconds", AutoDisableManager.getRemainingSeconds(context));
-        result.putString("message", "USB auto-lock timer reset to " + AutoDisableManager.formatTimeout(mins));
+        result.putString("message", "USB turn-off timer reset to " + AutoDisableManager.formatTimeout(mins));
         return result;
     }
 
@@ -206,7 +211,7 @@ public class AdbControlProvider extends ContentProvider {
         if (!autoLockOn) {
             result.putBoolean("ok", true);
             result.putInt("remaining_seconds", -1);
-            result.putString("message", "Session auto-lock is disabled; wireless debugging stays on");
+            result.putString("message", "Session timeout is disabled; wireless debugging stays on");
             return result;
         }
 
@@ -220,7 +225,7 @@ public class AdbControlProvider extends ContentProvider {
         result.putBoolean("ok", true);
         result.putInt("timeout_minutes", timeoutMins);
         result.putInt("remaining_seconds", remainingSec);
-        result.putString("message", "Wireless auto-lock timer reset to " + WirelessAutoDisableManager.formatTimeout(timeoutMins));
+        result.putString("message", "Wireless session timer reset to " + WirelessAutoDisableManager.formatTimeout(timeoutMins));
         return result;
     }
 
@@ -252,7 +257,7 @@ public class AdbControlProvider extends ContentProvider {
         result.putBoolean("ok", anyActiveSession);
         result.putString("message", !anyActiveSession
                 ? "Neither USB nor Wireless debugging is currently active"
-                : (didReset ? "Active auto-lock timer(s) reset" : "No active countdown running (ports stay open)"));
+                : (didReset ? "Active timer(s) reset" : "No active countdown running (ports stay open)"));
         return result;
     }
 
@@ -267,6 +272,8 @@ public class AdbControlProvider extends ContentProvider {
         result.putInt("usb_timeout_minutes", AutoDisableManager.getTimeoutMinutes(context));
         result.putInt("usb_remaining_seconds", AutoDisableManager.getRemainingSeconds(context));
 
+        boolean wirelessSupported = AdbSettingsHelper.isWirelessAdbSupported();
+        result.putBoolean("wireless_supported", wirelessSupported);
         boolean wirelessOn = AdbSettingsHelper.isWirelessAdbEnabled(context);
         boolean wirelessAuto = WirelessAutoDisableManager.isAutoDisableEnabled(context);
         result.putBoolean("wireless_adb", wirelessOn);
@@ -282,7 +289,7 @@ public class AdbControlProvider extends ContentProvider {
         int port = WirelessEndpointResolver.getCachedPort();
         result.putString("wireless_ip", ip != null ? ip : "");
         result.putInt("wireless_port", port);
-        if (ip != null && port > 0) {
+        if (ip != null && !ip.trim().isEmpty() && port > 0) {
             result.putString("wireless_connect_cmd", "adb connect " + AutoLockUtils.formatHostAddress(ip) + ":" + port);
         }
         return result;

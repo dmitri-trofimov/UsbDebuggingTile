@@ -31,6 +31,7 @@ public final class SamsungBlockerHelper {
         if (context == null) return AUTO_BLOCKER_NOT_SUPPORTED;
         try {
             PackageManager pm = context.getPackageManager();
+            if (pm == null) return AUTO_BLOCKER_NOT_SUPPORTED;
             int matchFlags = PackageManager.MATCH_DISABLED_COMPONENTS | PackageManager.MATCH_UNINSTALLED_PACKAGES;
             ApplicationInfo appInfo = pm.getApplicationInfo(PACKAGE_RAMPART, matchFlags);
             int enabledSetting = pm.getApplicationEnabledSetting(PACKAGE_RAMPART);

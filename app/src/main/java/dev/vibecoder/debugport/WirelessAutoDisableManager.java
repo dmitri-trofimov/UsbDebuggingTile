@@ -49,6 +49,7 @@ public class WirelessAutoDisableManager {
 
     private static Handler verifyHandler = null;
     private static volatile Runnable pendingVerifyRunnable = null;
+    private static int verifySessionId = 0;
     private static volatile WeakReference<MainActivity> resumedActivityRef = null;
     private static volatile WeakReference<WirelessDebugTileService> listeningTileRef = null;
 
@@ -97,7 +98,8 @@ public class WirelessAutoDisableManager {
         }
     }
 
-    public static void cancelEnableVerification() {
+    public static synchronized void cancelEnableVerification() {
+        verifySessionId++;
         if (pendingVerifyRunnable != null) {
             getVerifyHandler().removeCallbacks(pendingVerifyRunnable);
             pendingVerifyRunnable = null;
@@ -109,22 +111,33 @@ public class WirelessAutoDisableManager {
      * to 0 (e.g., on an untrusted Wi-Fi SSID). Runs on an application-scoped Handler so it survives
      * quick Quick Settings shade dismissal or MainActivity backgrounding.
      */
-    public static void scheduleEnableVerification(Context context, boolean preferTileCollapse) {
+    public static synchronized void scheduleEnableVerification(Context context, boolean preferTileCollapse) {
+        if (context == null) return;
         cancelEnableVerification();
+        final int thisSession = ++verifySessionId;
         final Context appContext = context.getApplicationContext() != null
                 ? context.getApplicationContext()
                 : context;
         pendingVerifyRunnable = () -> {
-            pendingVerifyRunnable = null;
+            synchronized (WirelessAutoDisableManager.class) {
+                if (thisSession != verifySessionId) return;
+                pendingVerifyRunnable = null;
+            }
             if (!AdbSettingsHelper.isWirelessAdbEnabled(appContext)) {
                 checkAndHandleOsReversion(appContext, preferTileCollapse);
             } else {
                 // Secondary check at +550ms (1000ms total) for slower OEM trust evaluations
-                pendingVerifyRunnable = () -> {
-                    pendingVerifyRunnable = null;
-                    checkAndHandleOsReversion(appContext, preferTileCollapse);
-                };
-                getVerifyHandler().postDelayed(pendingVerifyRunnable, 550);
+                synchronized (WirelessAutoDisableManager.class) {
+                    if (thisSession != verifySessionId) return;
+                    pendingVerifyRunnable = () -> {
+                        synchronized (WirelessAutoDisableManager.class) {
+                            if (thisSession != verifySessionId) return;
+                            pendingVerifyRunnable = null;
+                        }
+                        checkAndHandleOsReversion(appContext, preferTileCollapse);
+                    };
+                    getVerifyHandler().postDelayed(pendingVerifyRunnable, 550);
+                }
             }
         };
         getVerifyHandler().postDelayed(pendingVerifyRunnable, 450);
@@ -156,23 +169,35 @@ public class WirelessAutoDisableManager {
     }
 
     public static boolean isAutoDisableEnabled(Context context) {
-        SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (context == null) return false;
+        Context safeContext = AutoDisableManager.getSafeContext(context);
+        if (safeContext == null) return false;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         return prefs.getBoolean(KEY_WIFI_AUTO_DISABLE_ENABLED, false);
     }
 
     public static synchronized void setAutoDisableEnabled(Context context, boolean enabled) {
-        SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (context == null) return;
+        Context safeContext = AutoDisableManager.getSafeContext(context);
+        if (safeContext == null) return;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().putBoolean(KEY_WIFI_AUTO_DISABLE_ENABLED, enabled).apply();
         updateAutoDisableState(context, enabled);
     }
 
     public static int getTimeoutMinutes(Context context) {
-        SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (context == null) return DEFAULT_TIMEOUT_MINUTES;
+        Context safeContext = AutoDisableManager.getSafeContext(context);
+        if (safeContext == null) return DEFAULT_TIMEOUT_MINUTES;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         return prefs.getInt(KEY_WIFI_TIMEOUT_MINUTES, DEFAULT_TIMEOUT_MINUTES);
     }
 
     public static synchronized void setTimeoutMinutes(Context context, int minutes) {
-        SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (context == null) return;
+        Context safeContext = AutoDisableManager.getSafeContext(context);
+        if (safeContext == null) return;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().putInt(KEY_WIFI_TIMEOUT_MINUTES, minutes).apply();
         if (isAutoDisableEnabled(context) && AdbSettingsHelper.isWirelessAdbEnabled(context)) {
             cancelTimeout(context);
@@ -184,6 +209,7 @@ public class WirelessAutoDisableManager {
      * Atomically restarts the active Wireless Session Auto-Lock timer back to the configured limit.
      */
     public static synchronized void resetTimeout(Context context) {
+        if (context == null) return;
         if (isAutoDisableEnabled(context) && AdbSettingsHelper.isWirelessAdbEnabled(context)) {
             int mins = getTimeoutMinutes(context);
             cancelTimeout(context);
@@ -192,15 +218,20 @@ public class WirelessAutoDisableManager {
     }
 
     public static synchronized void onBootCompleted(Context context) {
+        if (context == null) return;
         int remaining = getRemainingSeconds(context);
         if (remaining <= 0) {
-            SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            prefs.edit().remove(KEY_WIFI_TRIGGER_REALTIME).remove(KEY_WIFI_BOOT_COUNT).apply();
+            Context safeContext = AutoDisableManager.getSafeContext(context);
+            if (safeContext != null) {
+                SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                prefs.edit().remove(KEY_WIFI_TRIGGER_REALTIME).remove(KEY_WIFI_BOOT_COUNT).apply();
+            }
         }
         updateAutoDisableState(context, false);
     }
 
     private static boolean hasPendingAlarm(Context context) {
+        if (context == null) return false;
         Intent intent = new Intent(context, AutoDisableReceiver.class);
         intent.setAction(ACTION_WIFI_AUTO_DISABLE);
         intent.setPackage(context.getPackageName());
@@ -213,6 +244,7 @@ public class WirelessAutoDisableManager {
     }
 
     public static synchronized void updateAutoDisableState(Context context, boolean forceFreshSession) {
+        if (context == null) return;
         boolean enabled = isAutoDisableEnabled(context);
         boolean isWirelessOn = AdbSettingsHelper.isWirelessAdbEnabled(context);
 
@@ -245,13 +277,16 @@ public class WirelessAutoDisableManager {
     }
 
     public static synchronized void scheduleTimeout(Context context, long delayMillis) {
+        if (context == null) return;
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager == null) return;
 
         long triggerElapsed = SystemClock.elapsedRealtime() + delayMillis;
         int bootCount = AutoDisableManager.getCurrentBootCount(context);
 
-        SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        Context safeContext = AutoDisableManager.getSafeContext(context);
+        if (safeContext == null) return;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit()
                 .putLong(KEY_WIFI_TRIGGER_REALTIME, triggerElapsed)
                 .putInt(KEY_WIFI_BOOT_COUNT, bootCount)
@@ -286,6 +321,7 @@ public class WirelessAutoDisableManager {
     }
 
     public static synchronized void cancelTimeout(Context context) {
+        if (context == null) return;
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager != null) {
             Intent intent = new Intent(context, AutoDisableReceiver.class);
@@ -303,11 +339,15 @@ public class WirelessAutoDisableManager {
             }
         }
 
-        SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().remove(KEY_WIFI_TRIGGER_REALTIME).remove(KEY_WIFI_BOOT_COUNT).apply();
+        Context safeContext = AutoDisableManager.getSafeContext(context);
+        if (safeContext != null) {
+            SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().remove(KEY_WIFI_TRIGGER_REALTIME).remove(KEY_WIFI_BOOT_COUNT).apply();
+        }
     }
 
     public static synchronized void executeAutoDisable(Context context) {
+        if (context == null) return;
         boolean enabled = isAutoDisableEnabled(context);
         boolean isWirelessOn = AdbSettingsHelper.isWirelessAdbEnabled(context);
 
@@ -321,7 +361,7 @@ public class WirelessAutoDisableManager {
             cancelTimeout(context);
             showPermissionMissingNotification(
                     context,
-                    "Permission Needed to Auto-Lock",
+                    "Permission Needed to Turn Off",
                     "Session timer expired, but WRITE_SECURE_SETTINGS is missing. Tap to grant permission."
             );
             return;
@@ -339,14 +379,17 @@ public class WirelessAutoDisableManager {
             cancelTimeout(context);
             showPermissionMissingNotification(
                     context,
-                    "Permission Needed to Auto-Lock",
+                    "Permission Needed to Turn Off",
                     "SecurityException disabling Wireless ADB. Tap to grant WRITE_SECURE_SETTINGS."
             );
         }
     }
 
     public static synchronized int getRemainingSeconds(Context context) {
-        SharedPreferences prefs = AutoDisableManager.getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (context == null) return -1;
+        Context safeContext = AutoDisableManager.getSafeContext(context);
+        if (safeContext == null) return -1;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         long triggerElapsed = prefs.getLong(KEY_WIFI_TRIGGER_REALTIME, 0);
         if (triggerElapsed <= 0) return -1;
 
@@ -368,6 +411,7 @@ public class WirelessAutoDisableManager {
     }
 
     public static void cancelNotification(Context context) {
+        if (context == null) return;
         try {
             NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID_WIFI_AUTO_DISABLED);
         } catch (Exception ignored) {
@@ -375,6 +419,7 @@ public class WirelessAutoDisableManager {
     }
 
     public static void showAutoDisabledNotification(Context context) {
+        if (context == null) return;
         AutoDisableManager.createNotificationChannel(context);
 
         Intent openIntent = new Intent(context, MainActivity.class);
@@ -439,6 +484,7 @@ public class WirelessAutoDisableManager {
     }
 
     public static void showPermissionMissingNotification(Context context) {
+        if (context == null) return;
         showPermissionMissingNotification(
                 context,
                 "Permission Needed to Re-enable",
@@ -447,6 +493,7 @@ public class WirelessAutoDisableManager {
     }
 
     public static void showPermissionMissingNotification(Context context, String title, String message) {
+        if (context == null) return;
         AutoDisableManager.createNotificationChannel(context);
 
         Intent openIntent = new Intent(context, MainActivity.class);
@@ -469,10 +516,12 @@ public class WirelessAutoDisableManager {
     }
 
     public static void showWifiRequiredNotification(Context context) {
+        if (context == null) return;
         AutoDisableManager.createNotificationChannel(context);
 
         Intent wifiIntent = new Intent(Settings.Panel.ACTION_WIFI);
-        if (wifiIntent.resolveActivity(context.getPackageManager()) == null) {
+        android.content.pm.PackageManager pm = context.getPackageManager();
+        if (pm == null || wifiIntent.resolveActivity(pm) == null) {
             wifiIntent = new Intent(Settings.ACTION_WIFI_SETTINGS);
         }
         wifiIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -492,6 +541,7 @@ public class WirelessAutoDisableManager {
     }
 
     public static void showUntrustedWifiNotification(Context context) {
+        if (context == null) return;
         AutoDisableManager.createNotificationChannel(context);
 
         Intent promptIntent = new Intent(context, MainActivity.class);
@@ -515,6 +565,7 @@ public class WirelessAutoDisableManager {
 
     private static void postActionableAlertNotification(Context context, String title, String message,
                                                         PendingIntent contentIntent) {
+        if (context == null) return;
         NotificationCompat.Builder builder = new NotificationCompat.Builder(context, AutoDisableManager.CHANNEL_ID_SECURITY)
                 .setSmallIcon(R.drawable.ic_qs_wireless_adb)
                 .setContentTitle(title)

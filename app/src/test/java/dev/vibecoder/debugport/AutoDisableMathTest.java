@@ -200,6 +200,7 @@ public class AutoDisableMathTest {
     public void testFormatHostAddress() {
         assertNull(AutoLockUtils.formatHostAddress(null));
         assertEquals("", AutoLockUtils.formatHostAddress(""));
+        assertEquals("", AutoLockUtils.formatHostAddress("   "));
         assertEquals("192.168.1.100", AutoLockUtils.formatHostAddress("192.168.1.100"));
         assertEquals("10.0.0.1", AutoLockUtils.formatHostAddress("  10.0.0.1  "));
 
@@ -243,6 +244,75 @@ public class AutoDisableMathTest {
         assertTrue(evaluateUsbConnected(false, false, false, 2 /* BATTERY_PLUGGED_USB */));
         assertFalse(evaluateUsbConnected(false, false, false, 1 /* BATTERY_PLUGGED_AC */));
         assertFalse(evaluateUsbConnected(false, false, false, 0 /* UNPLUGGED */));
+    }
+
+    @Test
+    public void testNullContextSafety() {
+        assertFalse(AdbSettingsHelper.hasSecureSettingsPermission(null));
+        assertFalse(AdbSettingsHelper.isUsbAdbEnabled(null));
+        assertFalse(AdbSettingsHelper.isWirelessAdbEnabled(null));
+        assertFalse(AdbSettingsHelper.isWifiConnected(null));
+        assertNull(AdbSettingsHelper.getWifiIpv4Address(null));
+        assertNull(AdbSettingsHelper.getWifiIpAddress(null));
+        assertFalse(AdbSettingsHelper.isOwnDeviceAddress(null, null));
+        AdbSettingsHelper.setUsbAdbEnabled(null, true);
+        AdbSettingsHelper.setWirelessAdbEnabled(null, true);
+        AdbSettingsHelper.requestUsbTileUpdate(null);
+        AdbSettingsHelper.requestWirelessTileUpdate(null);
+        AdbSettingsHelper.openWirelessDebuggingSettings(null);
+        AdbSettingsHelper.openWifiSettings(null);
+
+        assertEquals(-1, AutoDisableManager.getCurrentBootCount(null));
+        assertNull(AutoDisableManager.getSafeContext(null));
+        assertFalse(AutoDisableManager.isAutoDisableEnabled(null));
+        assertEquals(AutoDisableManager.DEFAULT_TIMEOUT_MINUTES, AutoDisableManager.getTimeoutMinutes(null));
+        assertEquals(-1, AutoDisableManager.getRemainingSeconds(null));
+        assertFalse(AutoDisableManager.isUsbConnected(null));
+        AutoDisableManager.setAutoDisableEnabled(null, true);
+        AutoDisableManager.setTimeoutMinutes(null, 15);
+        AutoDisableManager.resetTimeout(null);
+        AutoDisableManager.onBootCompleted(null);
+        AutoDisableManager.updateAutoDisableState(null);
+        AutoDisableManager.scheduleTimeout(null, 5000L);
+        AutoDisableManager.cancelTimeout(null);
+        AutoDisableManager.executeAutoDisable(null);
+        AutoDisableManager.cancelNotification(null);
+        AutoDisableManager.createNotificationChannel(null);
+        AutoDisableManager.showAutoDisabledNotification(null);
+        AutoDisableManager.showPermissionMissingNotification(null);
+
+        assertFalse(WirelessAutoDisableManager.isAutoDisableEnabled(null));
+        assertEquals(WirelessAutoDisableManager.DEFAULT_TIMEOUT_MINUTES, WirelessAutoDisableManager.getTimeoutMinutes(null));
+        assertEquals(-1, WirelessAutoDisableManager.getRemainingSeconds(null));
+        WirelessAutoDisableManager.setAutoDisableEnabled(null, true);
+        WirelessAutoDisableManager.setTimeoutMinutes(null, 30);
+        WirelessAutoDisableManager.resetTimeout(null);
+        WirelessAutoDisableManager.onBootCompleted(null);
+        WirelessAutoDisableManager.updateAutoDisableState(null, false);
+        WirelessAutoDisableManager.scheduleTimeout(null, 5000L);
+        WirelessAutoDisableManager.cancelTimeout(null);
+        WirelessAutoDisableManager.executeAutoDisable(null);
+        WirelessAutoDisableManager.cancelNotification(null);
+        WirelessAutoDisableManager.showAutoDisabledNotification(null);
+        WirelessAutoDisableManager.showPermissionMissingNotification(null);
+        WirelessAutoDisableManager.showWifiRequiredNotification(null);
+        WirelessAutoDisableManager.showUntrustedWifiNotification(null);
+        WirelessAutoDisableManager.scheduleEnableVerification(null, false);
+        WirelessAutoDisableManager.cancelEnableVerification();
+
+        assertEquals(SamsungBlockerHelper.AUTO_BLOCKER_NOT_SUPPORTED, SamsungBlockerHelper.getAutoBlockerState(null));
+        assertFalse(SamsungBlockerHelper.isAutoBlockerSupported(null));
+        assertFalse(SamsungBlockerHelper.isAutoBlockerActive(null));
+
+        SetupScriptExporter.openDownloadsFolder(null);
+        DebugPortDialogHelper.openDeveloperOptions(null);
+
+        UsbMonitorService.syncServiceState(null);
+        UsbMonitorService.updateNotificationIfRunning(null);
+
+        WirelessEndpointResolver.clearCache();
+        assertNull(WirelessEndpointResolver.getCachedIp());
+        assertEquals(-1, WirelessEndpointResolver.getCachedPort());
     }
 
     private static boolean evaluateUsbConnected(boolean hasUsbState, boolean connected, boolean configured, int plugged) {

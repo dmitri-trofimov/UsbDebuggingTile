@@ -45,6 +45,7 @@ public class AutoDisableManager {
     private static volatile int sCachedBootCount = -1;
 
     public static int getCurrentBootCount(Context context) {
+        if (context == null) return -1;
         if (sCachedBootCount == -1) {
             synchronized (AutoDisableManager.class) {
                 if (sCachedBootCount == -1) {
@@ -63,6 +64,7 @@ public class AutoDisableManager {
     }
 
     public static Context getSafeContext(Context context) {
+        if (context == null) return null;
         Context deviceContext = context.isDeviceProtectedStorage()
                 ? context
                 : context.createDeviceProtectedStorageContext();
@@ -107,23 +109,35 @@ public class AutoDisableManager {
     }
 
     public static boolean isAutoDisableEnabled(Context context) {
-        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (context == null) return false;
+        Context safeContext = getSafeContext(context);
+        if (safeContext == null) return false;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         return prefs.getBoolean(KEY_AUTO_DISABLE_ENABLED, false);
     }
 
     public static synchronized void setAutoDisableEnabled(Context context, boolean enabled) {
-        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (context == null) return;
+        Context safeContext = getSafeContext(context);
+        if (safeContext == null) return;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().putBoolean(KEY_AUTO_DISABLE_ENABLED, enabled).apply();
         updateAutoDisableState(context);
     }
 
     public static int getTimeoutMinutes(Context context) {
-        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (context == null) return DEFAULT_TIMEOUT_MINUTES;
+        Context safeContext = getSafeContext(context);
+        if (safeContext == null) return DEFAULT_TIMEOUT_MINUTES;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         return prefs.getInt(KEY_TIMEOUT_MINUTES, DEFAULT_TIMEOUT_MINUTES);
     }
 
     public static synchronized void setTimeoutMinutes(Context context, int minutes) {
-        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (context == null) return;
+        Context safeContext = getSafeContext(context);
+        if (safeContext == null) return;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit().putInt(KEY_TIMEOUT_MINUTES, minutes).apply();
         // If cable is currently disconnected and ADB is active, restart countdown with new duration
         if (isAutoDisableEnabled(context) && AdbSettingsHelper.isUsbAdbEnabled(context) && !isUsbConnected(context)) {
@@ -137,6 +151,7 @@ public class AutoDisableManager {
      * Atomically restarts the USB unplug grace countdown back to the configured slider duration.
      */
     public static synchronized void resetTimeout(Context context) {
+        if (context == null) return;
         if (isAutoDisableEnabled(context) && AdbSettingsHelper.isUsbAdbEnabled(context) && !isUsbConnected(context)) {
             int mins = getTimeoutMinutes(context);
             cancelTimeout(context);
@@ -151,6 +166,7 @@ public class AutoDisableManager {
      * to protect against juice-jacking when charging at public stations.
      */
     public static boolean isUsbConnected(Context context) {
+        if (context == null) return false;
         Context targetContext = context.getApplicationContext() != null ? context.getApplicationContext() : context;
         try {
             Intent usbIntent = targetContext.registerReceiver(null, new IntentFilter("android.hardware.usb.action.USB_STATE"));
@@ -183,16 +199,21 @@ public class AutoDisableManager {
      * Preserves active countdowns if already initialized on this boot session (e.g. from LOCKED_BOOT_COMPLETED).
      */
     public static synchronized void onBootCompleted(Context context) {
+        if (context == null) return;
         sCachedBootCount = -1;
         int remaining = getRemainingSeconds(context);
         if (remaining <= 0) {
-            SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-            prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
+            Context safeContext = getSafeContext(context);
+            if (safeContext != null) {
+                SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+                prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
+            }
         }
         updateAutoDisableState(context);
     }
 
     private static boolean hasPendingAlarm(Context context) {
+        if (context == null) return false;
         Intent intent = new Intent(context, AutoDisableReceiver.class);
         intent.setAction(ACTION_AUTO_DISABLE);
         intent.setPackage(context.getPackageName());
@@ -209,6 +230,7 @@ public class AutoDisableManager {
      * Prevents resetting active countdowns if multiple broadcasts arrive while unplugged.
      */
     public static synchronized void updateAutoDisableState(Context context) {
+        if (context == null) return;
         boolean enabled = isAutoDisableEnabled(context);
         boolean isAdbOn = AdbSettingsHelper.isUsbAdbEnabled(context);
         boolean isConnected = isUsbConnected(context);
@@ -253,6 +275,7 @@ public class AutoDisableManager {
     }
 
     public static synchronized void scheduleTimeout(Context context, long delayMillis) {
+        if (context == null) return;
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager == null) return;
 
@@ -260,7 +283,9 @@ public class AutoDisableManager {
         int bootCount = getCurrentBootCount(context);
 
         // Persist expected trigger time and boot count so UI and reboots can track accurately
-        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        Context safeContext = getSafeContext(context);
+        if (safeContext == null) return;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         prefs.edit()
                 .putLong(KEY_TRIGGER_REALTIME, triggerElapsed)
                 .putInt(KEY_BOOT_COUNT, bootCount)
@@ -295,6 +320,7 @@ public class AutoDisableManager {
     }
 
     public static synchronized void cancelTimeout(Context context) {
+        if (context == null) return;
         AlarmManager alarmManager = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (alarmManager != null) {
             Intent intent = new Intent(context, AutoDisableReceiver.class);
@@ -312,8 +338,11 @@ public class AutoDisableManager {
             }
         }
 
-        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
-        prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
+        Context safeContext = getSafeContext(context);
+        if (safeContext != null) {
+            SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+            prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
+        }
         Log.d(TAG, "Cancelled any pending auto-disable alarm");
     }
 
@@ -322,6 +351,7 @@ public class AutoDisableManager {
      * Can be invoked directly from AutoDisableReceiver or MainActivity when countdown hits 0.
      */
     public static synchronized void executeAutoDisable(Context context) {
+        if (context == null) return;
         boolean enabled = isAutoDisableEnabled(context);
         boolean isConnected = isUsbConnected(context);
         boolean isAdbOn = AdbSettingsHelper.isUsbAdbEnabled(context);
@@ -343,8 +373,8 @@ public class AutoDisableManager {
             cancelTimeout(context);
             showPermissionMissingNotification(
                     context,
-                    "Permission Needed to Auto-Lock",
-                    "Auto-lock timer expired, but WRITE_SECURE_SETTINGS is missing. Tap to grant permission."
+                    "Permission Needed to Turn Off",
+                    "Turn-off timer expired, but WRITE_SECURE_SETTINGS is missing. Tap to grant permission."
             );
             return;
         }
@@ -363,7 +393,7 @@ public class AutoDisableManager {
             cancelTimeout(context);
             showPermissionMissingNotification(
                     context,
-                    "Permission Needed to Auto-Lock",
+                    "Permission Needed to Turn Off",
                     "SecurityException disabling ADB. Tap to grant WRITE_SECURE_SETTINGS."
             );
         }
@@ -376,7 +406,10 @@ public class AutoDisableManager {
      *  < 0 : no countdown currently scheduled
      */
     public static synchronized int getRemainingSeconds(Context context) {
-        SharedPreferences prefs = getSafeContext(context).getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        if (context == null) return -1;
+        Context safeContext = getSafeContext(context);
+        if (safeContext == null) return -1;
+        SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         long triggerElapsed = prefs.getLong(KEY_TRIGGER_REALTIME, 0);
         if (triggerElapsed <= 0) return -1;
 
@@ -398,6 +431,7 @@ public class AutoDisableManager {
     }
 
     public static void cancelNotification(Context context) {
+        if (context == null) return;
         try {
             NotificationManagerCompat.from(context).cancel(NOTIFICATION_ID_AUTO_DISABLED);
         } catch (Exception ignored) {
@@ -405,6 +439,7 @@ public class AutoDisableManager {
     }
 
     public static void createNotificationChannel(Context context) {
+        if (context == null) return;
         NotificationChannel channel = new NotificationChannel(
                 CHANNEL_ID_SECURITY,
                 "Debugging Security Alerts",
@@ -418,6 +453,7 @@ public class AutoDisableManager {
     }
 
     public static void showAutoDisabledNotification(Context context) {
+        if (context == null) return;
         createNotificationChannel(context);
 
         // Body tap -> open MainActivity
@@ -484,6 +520,7 @@ public class AutoDisableManager {
     }
 
     public static void showPermissionMissingNotification(Context context) {
+        if (context == null) return;
         showPermissionMissingNotification(
                 context,
                 "Permission Needed to Re-enable",
@@ -492,6 +529,7 @@ public class AutoDisableManager {
     }
 
     public static void showPermissionMissingNotification(Context context, String title, String message) {
+        if (context == null) return;
         createNotificationChannel(context);
 
         Intent openIntent = new Intent(context, MainActivity.class);

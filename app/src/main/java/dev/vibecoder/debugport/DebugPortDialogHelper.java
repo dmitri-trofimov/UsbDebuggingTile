@@ -148,7 +148,7 @@ public final class DebugPortDialogHelper {
 
         return new MaterialAlertDialogBuilder(activity)
                 .setIcon(R.drawable.ic_help_outline)
-                .setTitle("Session Auto-Lock & ADB Reset")
+                .setTitle("Session Timeout & ADB Reset")
                 .setMessage(formattedMessage)
                 .setNeutralButton("Copy Command", (d, w) -> {
                     if (listener != null) {
@@ -221,7 +221,7 @@ public final class DebugPortDialogHelper {
     }
 
     public static void openDeveloperOptions(Activity activity) {
-        if (activity == null) return;
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return;
         try {
             android.content.Intent intent = new android.content.Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
             intent.putExtra(":settings:fragment_args_key", "enable_adb");

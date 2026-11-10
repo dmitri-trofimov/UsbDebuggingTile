@@ -50,7 +50,6 @@ public class UsbSectionController {
     private final TextView textAutoDisableStatus;
 
     private boolean isSyncingSlider = false;
-    private boolean isUsbConnectedCached = false;
 
     public UsbSectionController(View root, Listener listener) {
         this.context = root.getContext();
@@ -131,7 +130,6 @@ public class UsbSectionController {
     }
 
     public void updateUi(boolean isUsbAdbOn, boolean allSystemsReady) {
-        this.isUsbConnectedCached = AutoDisableManager.isUsbConnected(context);
         int usbAccent = ContextCompat.getColor(context, R.color.usb_accent);
         int onUsbAccent = ContextCompat.getColor(context, R.color.on_usb_accent);
         int usbAccentContainer = ContextCompat.getColor(context, R.color.usb_accent_container);
@@ -289,7 +287,7 @@ public class UsbSectionController {
             return;
         }
 
-        boolean isUsbConnected = isUsbConnectedCached;
+        boolean isUsbConnected = AutoDisableManager.isUsbConnected(context);
         if (isUsbConnected) {
             textAutoDisableStatus.setText(R.string.auto_lock_cable_connected);
             textAutoDisableStatus.setTextColor(usbAccent);

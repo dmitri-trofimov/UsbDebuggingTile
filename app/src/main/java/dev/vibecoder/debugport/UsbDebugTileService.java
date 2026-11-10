@@ -37,12 +37,15 @@ public class UsbDebugTileService extends TileService {
                     }
                 };
             }
-            getContentResolver().registerContentObserver(
-                    Settings.Global.getUriFor(Settings.Global.ADB_ENABLED),
-                    false,
-                    adbObserver
-            );
-            isAdbObserverRegistered = true;
+            try {
+                getContentResolver().registerContentObserver(
+                        Settings.Global.getUriFor(Settings.Global.ADB_ENABLED),
+                        false,
+                        adbObserver
+                );
+                isAdbObserverRegistered = true;
+            } catch (Exception ignored) {
+            }
         }
     }
 

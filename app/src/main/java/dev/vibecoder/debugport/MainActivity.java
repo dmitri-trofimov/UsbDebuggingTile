@@ -88,6 +88,9 @@ public class MainActivity extends AppCompatActivity {
     private AlertDialog infoDialog;
 
     private WirelessEndpointResolver endpointResolver;
+    private boolean isAdbObserverRegistered = false;
+    private boolean isWirelessAdbObserverRegistered = false;
+    private boolean isAutoBlockerObserverRegistered = false;
     private boolean isWifiCallbackRegistered = false;
     private boolean isUsbReceiverRegistered = false;
     private boolean pendingScrollToWireless = false;
@@ -167,6 +170,7 @@ public class MainActivity extends AppCompatActivity {
         @Override
         public void onAvailable(@NonNull Network network) {
             mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 syncEndpointDiscovery();
                 updateUi();
                 scheduleNextCountdownTickIfNeeded();
@@ -176,6 +180,7 @@ public class MainActivity extends AppCompatActivity {
         @Override
         public void onLost(@NonNull Network network) {
             mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 if (!AdbSettingsHelper.isWifiConnected(MainActivity.this)) {
                     WirelessEndpointResolver.clearCache();
                     if (wirelessController != null) {
@@ -191,6 +196,7 @@ public class MainActivity extends AppCompatActivity {
         @Override
         public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities networkCapabilities) {
             mainHandler.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 syncEndpointDiscovery();
                 updateUi();
                 scheduleNextCountdownTickIfNeeded();
@@ -425,9 +431,13 @@ public class MainActivity extends AppCompatActivity {
         boolean focusWireless = "wireless".equals(intent.getStringExtra("FOCUS_SECTION"));
         intent.removeExtra("FOCUS_SECTION");
         if (!focusWireless && TileService.ACTION_QS_TILE_PREFERENCES.equals(intent.getAction())) {
-            ComponentName cn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
-                    ? intent.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName.class)
-                    : intent.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME);
+            ComponentName cn = null;
+            try {
+                cn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                        ? intent.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME, ComponentName.class)
+                        : intent.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME);
+            } catch (Exception ignored) {
+            }
             if (cn != null && WirelessDebugTileService.class.getName().equals(cn.getClassName())) {
                 focusWireless = true;
             }
@@ -442,9 +452,16 @@ public class MainActivity extends AppCompatActivity {
         if (!pendingScrollToWireless) return;
         pendingScrollToWireless = false;
         if (nestedScrollView != null && wirelessController != null && wirelessController.getCardWirelessHero() != null) {
-            int offsetPx = Math.round(24 * getResources().getDisplayMetrics().density);
-            nestedScrollView.post(() ->
-                    nestedScrollView.smoothScrollTo(0, Math.max(0, wirelessController.getCardWirelessHero().getTop() - offsetPx)));
+            final View hero = wirelessController.getCardWirelessHero();
+            final int offsetPx = Math.round(24 * getResources().getDisplayMetrics().density);
+            if (hero.isLaidOut() && hero.getTop() > 0) {
+                nestedScrollView.smoothScrollTo(0, Math.max(0, hero.getTop() - offsetPx));
+            } else {
+                hero.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    nestedScrollView.smoothScrollTo(0, Math.max(0, hero.getTop() - offsetPx));
+                });
+            }
         }
     }
 
@@ -452,24 +469,42 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         WirelessAutoDisableManager.registerResumedActivity(this);
-        getContentResolver().registerContentObserver(
-                Settings.Global.getUriFor(Settings.Global.ADB_ENABLED),
-                false,
-                adbObserver
-        );
+        try {
+            if (!isAdbObserverRegistered) {
+                getContentResolver().registerContentObserver(
+                        Settings.Global.getUriFor(Settings.Global.ADB_ENABLED),
+                        false,
+                        adbObserver
+                );
+                isAdbObserverRegistered = true;
+            }
+        } catch (Exception ignored) {
+        }
         if (AdbSettingsHelper.isWirelessAdbSupported()) {
-            getContentResolver().registerContentObserver(
-                    Settings.Global.getUriFor(AdbSettingsHelper.SETTING_ADB_WIFI_ENABLED),
-                    false,
-                    wirelessAdbObserver
-            );
+            try {
+                if (!isWirelessAdbObserverRegistered) {
+                    getContentResolver().registerContentObserver(
+                            Settings.Global.getUriFor(AdbSettingsHelper.SETTING_ADB_WIFI_ENABLED),
+                            false,
+                            wirelessAdbObserver
+                    );
+                    isWirelessAdbObserverRegistered = true;
+                }
+            } catch (Exception ignored) {
+            }
         }
         if (SamsungBlockerHelper.isAutoBlockerSupported(this)) {
-            getContentResolver().registerContentObserver(
-                    Settings.Secure.getUriFor(SamsungBlockerHelper.SETTING_RAMPART_MAIN_SWITCH),
-                    false,
-                    autoBlockerObserver
-            );
+            try {
+                if (!isAutoBlockerObserverRegistered) {
+                    getContentResolver().registerContentObserver(
+                            Settings.Secure.getUriFor(SamsungBlockerHelper.SETTING_RAMPART_MAIN_SWITCH),
+                            false,
+                            autoBlockerObserver
+                    );
+                    isAutoBlockerObserverRegistered = true;
+                }
+            } catch (Exception ignored) {
+            }
         }
 
         registerUsbReceiver();
@@ -495,7 +530,9 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null);
         exportExecutor.shutdown();
+        AdbControlProvider.setTimerResetListener(null);
         if (permissionBottomSheet != null && permissionBottomSheet.isShowing()) {
             permissionBottomSheet.dismiss();
         }
@@ -520,13 +557,26 @@ public class MainActivity extends AppCompatActivity {
     protected void onPause() {
         super.onPause();
         WirelessAutoDisableManager.unregisterResumedActivity(this);
-        try {
-            getContentResolver().unregisterContentObserver(adbObserver);
-            if (AdbSettingsHelper.isWirelessAdbSupported()) {
-                getContentResolver().unregisterContentObserver(wirelessAdbObserver);
+        if (isAdbObserverRegistered) {
+            try {
+                getContentResolver().unregisterContentObserver(adbObserver);
+            } catch (Exception ignored) {
             }
-            getContentResolver().unregisterContentObserver(autoBlockerObserver);
-        } catch (Exception ignored) {
+            isAdbObserverRegistered = false;
+        }
+        if (isWirelessAdbObserverRegistered) {
+            try {
+                getContentResolver().unregisterContentObserver(wirelessAdbObserver);
+            } catch (Exception ignored) {
+            }
+            isWirelessAdbObserverRegistered = false;
+        }
+        if (isAutoBlockerObserverRegistered) {
+            try {
+                getContentResolver().unregisterContentObserver(autoBlockerObserver);
+            } catch (Exception ignored) {
+            }
+            isAutoBlockerObserverRegistered = false;
         }
 
         mainHandler.removeCallbacks(countdownRunnable);
@@ -645,10 +695,13 @@ public class MainActivity extends AppCompatActivity {
         boolean isWirelessOn = AdbSettingsHelper.isWirelessAdbEnabled(this);
 
         if (!isWirelessOn && !AdbSettingsHelper.isWifiConnected(this)) {
-            Snackbar.make(findViewById(R.id.coordinatorLayout),
-                            getString(R.string.msg_connect_wifi_first), Snackbar.LENGTH_LONG)
-                    .setAction("WI-FI", v -> AdbSettingsHelper.openWifiSettings(this))
-                    .show();
+            View root = findViewById(R.id.coordinatorLayout);
+            if (root == null) root = findViewById(android.R.id.content);
+            if (root != null) {
+                Snackbar.make(root, getString(R.string.msg_connect_wifi_first), Snackbar.LENGTH_LONG)
+                        .setAction("WI-FI", v -> AdbSettingsHelper.openWifiSettings(this))
+                        .show();
+            }
             return;
         }
 
@@ -751,6 +804,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void updateUi() {
+        if (isFinishing() || isDestroyed()) return;
         boolean isUsbAdbOn = AdbSettingsHelper.isUsbAdbEnabled(this);
         boolean isWirelessAdbOn = AdbSettingsHelper.isWirelessAdbEnabled(this);
         boolean isWifiConnected = AdbSettingsHelper.isWifiConnected(this);
@@ -803,7 +857,11 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void showSnackbar(String message) {
-        Snackbar.make(findViewById(R.id.coordinatorLayout), message, Snackbar.LENGTH_SHORT).show();
+        View root = findViewById(R.id.coordinatorLayout);
+        if (root == null) root = findViewById(android.R.id.content);
+        if (root != null) {
+            Snackbar.make(root, message, Snackbar.LENGTH_SHORT).show();
+        }
     }
 
     private void showInfoDialog(@Nullable AlertDialog dialog) {

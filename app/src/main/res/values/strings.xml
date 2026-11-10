@@ -36,23 +36,23 @@
     <string name="adb_connect_cmd">adb connect %1$s</string>
 
     <!-- Auto-Disable Countdowns -->
-    <string name="auto_lock_disabled">Auto-lock is disabled</string>
+    <string name="auto_lock_disabled">Turn-off timer disabled</string>
     <string name="auto_lock_armed_will_activate">Armed • Will activate when USB debugging is enabled</string>
     <string name="auto_lock_cable_connected">USB cable connected • Port actively in use</string>
-    <string name="auto_lock_unplugged_countdown">Unplugged • Auto-disabling in %1$s</string>
-    <string name="auto_lock_unplugged_disabling">Unplugged • Disabling USB debugging&#8230;</string>
-    <string name="auto_lock_armed_waiting_disconnect">Armed • Waiting for disconnect</string>
-    <string name="auto_lock_card_title">Auto-Lock on Disconnect</string>
-    <string name="auto_lock_card_subtitle">Disable debugging when cable is unplugged</string>
+    <string name="auto_lock_unplugged_countdown">Unplugged • Turning off in %1$s</string>
+    <string name="auto_lock_unplugged_disabling">Unplugged • Turning off USB debugging&#8230;</string>
+    <string name="auto_lock_armed_waiting_disconnect">Armed • Waiting for unplug</string>
+    <string name="auto_lock_card_title">Turn Off on Unplug</string>
+    <string name="auto_lock_card_subtitle">Disable USB debugging when cable is unplugged</string>
     <string name="unplug_grace_period_label">Unplug Grace Period</string>
     <string name="default_usb_timeout_text">10 min</string>
     <string name="auto_lock_footer_note">Arms automatically when USB debugging is enabled</string>
 
-    <string name="session_auto_lock_disabled">Session auto-lock is disabled</string>
+    <string name="session_auto_lock_disabled">Session timeout is disabled</string>
     <string name="session_auto_lock_armed">Armed • Countdown starts as soon as debugging turns on</string>
-    <string name="session_auto_lock_active_countdown">Active • Auto-disabling in %1$s</string>
-    <string name="session_auto_lock_ended_disabling">Session ended • Disabling Wireless debugging&#8230;</string>
-    <string name="session_auto_lock_title">Session Auto-Lock</string>
+    <string name="session_auto_lock_active_countdown">Active • Turning off in %1$s</string>
+    <string name="session_auto_lock_ended_disabling">Session ended • Turning off Wireless debugging&#8230;</string>
+    <string name="session_auto_lock_title">Session Timeout</string>
     <string name="session_auto_lock_subtitle">Automatically disable after a fixed time limit</string>
     <string name="time_limit_label">Time Limit</string>
     <string name="default_wireless_timeout_text">30 min</string>
@@ -80,7 +80,7 @@
     <string name="instruction_grant_permission">Run once from PC via ADB to authorize both Quick Settings tiles:</string>
     <string name="instruction_auto_blocker">Disable Auto Blocker via ADB so it does not block developer debugging:</string>
     <string name="notifications_disabled_title">Notifications Disabled</string>
-    <string name="notifications_disabled_subtitle">Auto-lock alerts &amp; QS tile messages will be silent</string>
+    <string name="notifications_disabled_subtitle">Timer alerts &amp; QS tile messages will be silent</string>
 
     <!-- Export Buttons & Commands -->
     <string name="btn_export_setup_script">Export 1-Click Setup Script (.bat &amp; .sh)</string>
@@ -100,7 +100,7 @@
     <!-- Content Descriptions -->
     <string name="desc_usb_adb_state_icon">USB ADB State Icon</string>
     <string name="desc_readiness_icon">Readiness icon</string>
-    <string name="desc_auto_lock_icon">Auto-Lock Icon</string>
+    <string name="desc_auto_lock_icon">Turn-off timer icon</string>
     <string name="desc_usb_timeout_slider">USB timeout slider</string>
     <string name="desc_wireless_adb_state_icon">Wireless ADB State Icon</string>
     <string name="desc_wireless_readiness_icon">Wireless readiness icon</string>
@@ -108,8 +108,8 @@
     <string name="desc_share_adb_connect">Share adb connect command</string>
     <string name="desc_pair_device_icon">Pair device icon</string>
     <string name="desc_opens_system_settings">Opens system settings</string>
-    <string name="desc_wireless_session_auto_lock_icon">Wireless Session Auto-Lock Icon</string>
-    <string name="desc_how_auto_lock_works">How Session Auto-Lock and ADB reset work</string>
+    <string name="desc_wireless_session_auto_lock_icon">Wireless session timeout icon</string>
+    <string name="desc_how_auto_lock_works">How session timeout and ADB reset work</string>
     <string name="desc_wireless_session_timeout_slider">Wireless session timeout slider</string>
     <string name="desc_permission">Permission</string>
     <string name="desc_why_permission_needed">Why is permission needed?</string>

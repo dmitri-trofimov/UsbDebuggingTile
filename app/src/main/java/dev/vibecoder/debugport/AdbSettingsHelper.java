@@ -30,11 +30,13 @@ public final class AdbSettingsHelper {
     }
 
     public static boolean hasSecureSettingsPermission(Context context) {
+        if (context == null) return false;
         return context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
                 == PackageManager.PERMISSION_GRANTED;
     }
 
     public static boolean isUsbAdbEnabled(Context context) {
+        if (context == null) return false;
         return Settings.Global.getInt(
                 context.getContentResolver(),
                 Settings.Global.ADB_ENABLED,
@@ -43,6 +45,7 @@ public final class AdbSettingsHelper {
     }
 
     public static void setUsbAdbEnabled(Context context, boolean enabled) throws SecurityException {
+        if (context == null) return;
         Settings.Global.putInt(
                 context.getContentResolver(),
                 Settings.Global.ADB_ENABLED,
@@ -70,7 +73,7 @@ public final class AdbSettingsHelper {
     }
 
     public static boolean isWirelessAdbEnabled(Context context) {
-        if (!isWirelessAdbSupported()) return false;
+        if (context == null || !isWirelessAdbSupported()) return false;
         return Settings.Global.getInt(
                 context.getContentResolver(),
                 SETTING_ADB_WIFI_ENABLED,
@@ -79,7 +82,7 @@ public final class AdbSettingsHelper {
     }
 
     public static void setWirelessAdbEnabled(Context context, boolean enabled) throws SecurityException {
-        if (!isWirelessAdbSupported()) return;
+        if (context == null || !isWirelessAdbSupported()) return;
         Settings.Global.putInt(
                 context.getContentResolver(),
                 SETTING_ADB_WIFI_ENABLED,
@@ -107,6 +110,7 @@ public final class AdbSettingsHelper {
      * or Ethernet docks without upstream internet are still properly recognized even when mobile data is active.
      */
     public static boolean isWifiConnected(Context context) {
+        if (context == null) return false;
         try {
             ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm == null) return false;
@@ -128,6 +132,7 @@ public final class AdbSettingsHelper {
     }
 
     public static String getWifiIpv4Address(Context context) {
+        if (context == null) return null;
         try {
             ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
             if (cm == null) return null;
@@ -161,6 +166,7 @@ public final class AdbSettingsHelper {
      * global IPv6 on IPv6-only developer networks (NAT64/DNS64).
      */
     public static String getWifiIpAddress(Context context) {
+        if (context == null) return null;
         String ipv4 = getWifiIpv4Address(context);
         if (ipv4 != null) {
             return ipv4;
@@ -194,7 +200,7 @@ public final class AdbSettingsHelper {
     }
 
     public static boolean isOwnDeviceAddress(Context context, InetAddress candidate) {
-        if (candidate == null) return false;
+        if (context == null || candidate == null) return false;
         if (candidate.isLoopbackAddress()) return true;
 
         String candidateHost = candidate.getHostAddress();
@@ -244,6 +250,7 @@ public final class AdbSettingsHelper {
     }
 
     public static void openWirelessDebuggingSettings(Context context) {
+        if (context == null) return;
         // 1. Direct jump into WirelessDebuggingFragment via Android 12+ QS_TILE_PREFERENCES gateway.
         // Samsung One UI uses AdbWirelessDebuggingDevelopmentTile; Pixel/AOSP uses DevelopmentTiles$WirelessDebugging.
         String[] candidateTiles = new String[]{
@@ -252,17 +259,19 @@ public final class AdbSettingsHelper {
         };
 
         PackageManager pm = context.getPackageManager();
-        for (String tileClass : candidateTiles) {
-            ComponentName tileCn = new ComponentName("com.android.settings", tileClass);
-            try {
-                pm.getServiceInfo(tileCn, PackageManager.MATCH_DISABLED_COMPONENTS);
-                Intent directIntent = new Intent(TileService.ACTION_QS_TILE_PREFERENCES);
-                directIntent.setPackage("com.android.settings");
-                directIntent.putExtra(Intent.EXTRA_COMPONENT_NAME, tileCn);
-                directIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                context.startActivity(directIntent);
-                return;
-            } catch (Exception ignored) {
+        if (pm != null) {
+            for (String tileClass : candidateTiles) {
+                ComponentName tileCn = new ComponentName("com.android.settings", tileClass);
+                try {
+                    pm.getServiceInfo(tileCn, PackageManager.MATCH_DISABLED_COMPONENTS);
+                    Intent directIntent = new Intent(TileService.ACTION_QS_TILE_PREFERENCES);
+                    directIntent.setPackage("com.android.settings");
+                    directIntent.putExtra(Intent.EXTRA_COMPONENT_NAME, tileCn);
+                    directIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    context.startActivity(directIntent);
+                    return;
+                } catch (Exception ignored) {
+                }
             }
         }
 
@@ -288,6 +297,7 @@ public final class AdbSettingsHelper {
     }
 
     public static void openWifiSettings(Context context) {
+        if (context == null) return;
         try {
             Intent panelIntent = new Intent(Settings.Panel.ACTION_WIFI);
             panelIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

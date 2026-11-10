@@ -50,6 +50,7 @@ public class UsbMonitorService extends Service {
     };
 
     public static void syncServiceState(Context context) {
+        if (context == null) return;
         boolean shouldRun = AdbSettingsHelper.isUsbAdbEnabled(context)
                 && AutoDisableManager.isAutoDisableEnabled(context);
 

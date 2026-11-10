@@ -205,7 +205,7 @@ public class WirelessSectionController {
             return null;
         }
         String ip = currentWifiIp != null ? currentWifiIp : AdbSettingsHelper.getWifiIpAddress(context);
-        if (ip == null) return null;
+        if (ip == null || ip.trim().isEmpty()) return null;
         ip = AutoLockUtils.formatHostAddress(ip);
         return "adb connect " + ip + ":" + currentWifiPort;
     }
@@ -361,7 +361,7 @@ public class WirelessSectionController {
         if (textWirelessEndpoint == null || textWirelessEndpointSub == null) return;
 
         String ip = currentWifiIp != null ? currentWifiIp : AdbSettingsHelper.getWifiIpAddress(context);
-        if (ip == null) {
+        if (ip == null || ip.trim().isEmpty()) {
             textWirelessEndpoint.setText(R.string.wireless_endpoint_waiting_ip);
             textWirelessEndpointSub.setText(R.string.wireless_endpoint_check_wifi);
             return;

@@ -67,6 +67,7 @@ public class DeviceStatusSectionController {
 
     private boolean isPermissionCmdExpandedByUser = false;
     private boolean isAutoBlockerCmdExpandedByUser = false;
+    private long lastExportClickRealtime = 0L;
 
     public DeviceStatusSectionController(View root, Listener listener) {
         this.context = root.getContext();
@@ -173,6 +174,9 @@ public class DeviceStatusSectionController {
 
         if (btnMainExportScript != null) {
             btnMainExportScript.setOnClickListener(v -> {
+                long now = android.os.SystemClock.elapsedRealtime();
+                if (now - lastExportClickRealtime < 1200L) return;
+                lastExportClickRealtime = now;
                 if (listener != null) listener.onExportScriptRequested(v);
             });
         }

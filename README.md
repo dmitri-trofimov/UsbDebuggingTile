@@ -13,9 +13,9 @@ Keep your physical USB port and Wi-Fi ADB daemon closed against juice-jacking an
   - **Wireless Debugging** *(Android 11+)*: Toggle `adb_wifi_enabled` from Quick Settings with clean status subtitles and automatic Wi-Fi panel fallback when offline.
 - 📡 **Live Local `IP:Port` Discovery**:
   - Foreground-only mDNS (`_adb-tls-connect._tcp`) resolution displays your active `<ip>:<port>` and `adb connect` command with 1-tap **Copy** and **Share**, plus a direct shortcut into Android's system **Wireless debugging** screen for QR/code pairing.
-- ⏱️ **Independent Auto-Lock Timers**:
-  - **USB Auto-Lock on Disconnect**: Automatically closes USB Debugging after unplugging the cable (`1m`, `5m`, `10m`, `15m`, `30m`, `1h`).
-  - **Wireless Session Auto-Lock**: Automatically closes Wireless Debugging after a fixed time limit (`5m`, `15m`, `30m`, `1h`, `2h`, `4h`) even while staying on a trusted Wi-Fi network.
+- ⏱️ **Independent Auto-Off Timers**:
+  - **Turn Off on Unplug**: Automatically closes USB Debugging after unplugging the cable (`1m`, `5m`, `10m`, `15m`, `30m`, `1h`).
+  - **Session Timeout (Wireless)**: Automatically closes Wireless Debugging after a fixed time limit (`5m`, `15m`, `30m`, `1h`, `2h`, `4h`) even while staying on a trusted Wi-Fi network.
   - Doze-resilient exact wakeup alarms (`AlarmManager.setExactAndAllowWhileIdle`) and lockscreen-authenticated **Re-enable** notifications.
 - 🤖 **ADB Timer Reset CLI (AI Agents & Scripts)**:
   - Protected `SHELL_UID` endpoint lets AI coding agents or build scripts extend an active session mid-task without exposing controls to installed apps.
@@ -53,10 +53,10 @@ adb shell pm disable-user --user 0 com.samsung.android.rampart
 
 ## ADB Timer Reset CLI (AI Coding Agents)
 
-When developing over Wireless ADB with **Session Auto-Lock** enabled, an AI agent or build script can reset the countdown back to your configured slider limit so the port does not close mid-task:
+When developing over Wireless ADB with **Session Timeout** enabled, an AI agent or build script can reset the countdown back to your configured slider limit so the port does not close mid-task:
 
 ```bash
-# Reset the active Wireless Session Auto-Lock timer (aliases: heartbeat, keepalive)
+# Reset the active Wireless Session Timeout timer (aliases: heartbeat, keepalive)
 adb shell content call --uri content://dev.vibecoder.debugport --method reset
 
 # Reset the USB unplug grace timer instead (or use --arg all for both)

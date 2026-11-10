@@ -378,6 +378,7 @@ public final class SetupScriptExporter {
     }
 
     public static void openDownloadsFolder(Context context) {
+        if (context == null) return;
         try {
             Intent intent = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
             intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

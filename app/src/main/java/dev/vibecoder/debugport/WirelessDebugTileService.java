@@ -72,12 +72,15 @@ public class WirelessDebugTileService extends TileService {
                     }
                 };
             }
-            getContentResolver().registerContentObserver(
-                    Settings.Global.getUriFor(AdbSettingsHelper.SETTING_ADB_WIFI_ENABLED),
-                    false,
-                    wirelessAdbObserver
-            );
-            isWirelessAdbObserverRegistered = true;
+            try {
+                getContentResolver().registerContentObserver(
+                        Settings.Global.getUriFor(AdbSettingsHelper.SETTING_ADB_WIFI_ENABLED),
+                        false,
+                        wirelessAdbObserver
+                );
+                isWirelessAdbObserverRegistered = true;
+            } catch (Exception ignored) {
+            }
         }
 
         registerWifiCallback();
@@ -87,6 +90,7 @@ public class WirelessDebugTileService extends TileService {
     public void onStopListening() {
         super.onStopListening();
         isListening = false;
+        mainHandler.removeCallbacksAndMessages(null);
         WirelessAutoDisableManager.unregisterListeningTile(this);
         if (isWirelessAdbObserverRegistered && wirelessAdbObserver != null) {
             try {
@@ -203,7 +207,8 @@ public class WirelessDebugTileService extends TileService {
 
     private void openWifiPanelAndCollapse() {
         Intent wifiIntent = new Intent(Settings.Panel.ACTION_WIFI);
-        if (wifiIntent.resolveActivity(getPackageManager()) == null) {
+        android.content.pm.PackageManager pm = getPackageManager();
+        if (pm == null || wifiIntent.resolveActivity(pm) == null) {
             wifiIntent = new Intent(Settings.ACTION_WIFI_SETTINGS);
         }
         wifiIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

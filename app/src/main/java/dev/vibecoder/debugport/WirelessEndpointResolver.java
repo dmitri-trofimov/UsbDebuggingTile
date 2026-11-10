@@ -48,9 +48,9 @@ public class WirelessEndpointResolver {
     private static volatile int lastResolvedPort = -1;
 
     public WirelessEndpointResolver(Context context, EndpointListener listener) {
-        this.appContext = context.getApplicationContext();
-        this.nsdManager = (NsdManager) appContext.getSystemService(Context.NSD_SERVICE);
-        this.wifiManager = (WifiManager) appContext.getSystemService(Context.WIFI_SERVICE);
+        this.appContext = context != null ? context.getApplicationContext() : null;
+        this.nsdManager = appContext != null ? (NsdManager) appContext.getSystemService(Context.NSD_SERVICE) : null;
+        this.wifiManager = appContext != null ? (WifiManager) appContext.getSystemService(Context.WIFI_SERVICE) : null;
         this.listener = listener;
     }
 
@@ -78,7 +78,7 @@ public class WirelessEndpointResolver {
                 return;
             }
         }
-        if (nsdManager == null) return;
+        if (appContext == null || nsdManager == null) return;
         if (!AdbSettingsHelper.isWirelessAdbEnabled(appContext)) {
             clearCache();
             return;
@@ -337,7 +337,7 @@ public class WirelessEndpointResolver {
             mainHandler.removeCallbacks(watchdog);
             if (thisResolveSeq == currentResolveSeq) {
                 isResolving = false;
-                drainResolveQueue(expectedSession);
+                mainHandler.post(() -> drainResolveQueue(expectedSession));
             }
         }
     }
