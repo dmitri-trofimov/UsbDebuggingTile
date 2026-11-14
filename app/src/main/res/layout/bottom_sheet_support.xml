@@ -1,0 +1,329 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingHorizontal="24dp"
+    android:paddingBottom="20dp">
+
+    <!-- M3 Drag Handle -->
+    <com.google.android.material.bottomsheet.BottomSheetDragHandleView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <!-- Header: Squircle Badge + Title & Subtitle -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="12dp">
+
+        <com.google.android.material.card.MaterialCardView
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            app:cardCornerRadius="14dp"
+            app:strokeWidth="0dp"
+            app:cardBackgroundColor="?attr/colorTertiaryContainer">
+
+            <ImageView
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:src="@drawable/ic_favorite"
+                app:tint="?attr/colorOnTertiaryContainer"
+                android:contentDescription="@string/desc_support_heart_icon" />
+        </com.google.android.material.card.MaterialCardView>
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical"
+            android:layout_marginStart="14dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/support_dialog_title"
+                android:textAppearance="?attr/textAppearanceTitleLarge"
+                android:fontFamily="sans-serif-black"
+                android:textColor="?attr/colorOnSurface" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/support_dialog_subtitle"
+                android:textAppearance="?attr/textAppearanceLabelMedium"
+                android:textColor="?attr/colorTertiary" />
+        </LinearLayout>
+    </LinearLayout>
+
+    <!-- Description -->
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/support_dialog_desc"
+        android:textAppearance="?attr/textAppearanceBodyMedium"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:lineSpacingExtra="2dp"
+        android:layout_marginBottom="16dp" />
+
+    <!-- Connection / Status Notice (Visible when loading or error) -->
+    <TextView
+        android:id="@+id/textSupportStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textAppearance="?attr/textAppearanceBodySmall"
+        android:textColor="?attr/colorOnSurfaceVariant"
+        android:gravity="center"
+        android:visibility="gone"
+        android:layout_marginBottom="12dp"
+        tools:text="@string/support_status_loading" />
+
+    <!-- ===================================================================== -->
+    <!-- TIER 1 (Top Segment): Espresso                                        -->
+    <!-- ===================================================================== -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardCoffeeSmall"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.DebugPort.SegmentTop"
+        app:strokeWidth="0dp"
+        app:cardBackgroundColor="?attr/colorSurfaceContainer"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
+        android:layout_marginBottom="2dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="14dp">
+
+            <TextView
+                android:layout_width="32dp"
+                android:layout_height="wrap_content"
+                android:text="☕"
+                android:textSize="22sp"
+                android:gravity="center" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="8dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/support_tier_small_title"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:fontFamily="sans-serif-bold"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/support_tier_small_desc"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPriceSmall"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:minWidth="76dp"
+                android:text="@string/support_tier_small_fallback_price"
+                style="@style/Widget.Material3.Button.TonalButton"
+                app:cornerRadius="22dp"
+                android:textAppearance="?attr/textAppearanceLabelLarge"
+                android:fontFamily="sans-serif-bold" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- ===================================================================== -->
+    <!-- TIER 2 (Middle Segment): Cappuccino (Featured)                       -->
+    <!-- ===================================================================== -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardCoffeeMedium"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.DebugPort.SegmentMiddle"
+        app:strokeWidth="0dp"
+        app:cardBackgroundColor="?attr/colorSurfaceContainerHigh"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
+        android:layout_marginBottom="2dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="14dp">
+
+            <TextView
+                android:layout_width="32dp"
+                android:layout_height="wrap_content"
+                android:text="☕☕"
+                android:textSize="18sp"
+                android:gravity="center" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="8dp">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="@string/support_tier_medium_title"
+                        android:textAppearance="?attr/textAppearanceTitleMedium"
+                        android:fontFamily="sans-serif-bold"
+                        android:textColor="?attr/colorOnSurface" />
+
+                    <com.google.android.material.card.MaterialCardView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        app:cardCornerRadius="8dp"
+                        app:strokeWidth="0dp"
+                        app:cardBackgroundColor="?attr/colorTertiaryContainer"
+                        android:layout_marginStart="8dp">
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:paddingHorizontal="6dp"
+                            android:paddingVertical="1dp"
+                            android:text="@string/support_tier_medium_badge"
+                            android:textAppearance="?attr/textAppearanceLabelSmall"
+                            android:fontFamily="sans-serif-black"
+                            android:textColor="?attr/colorOnTertiaryContainer" />
+                    </com.google.android.material.card.MaterialCardView>
+                </LinearLayout>
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/support_tier_medium_desc"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPriceMedium"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:minWidth="76dp"
+                android:text="@string/support_tier_medium_fallback_price"
+                style="@style/Widget.Material3.Button"
+                app:cornerRadius="22dp"
+                android:textAppearance="?attr/textAppearanceLabelLarge"
+                android:fontFamily="sans-serif-bold" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- ===================================================================== -->
+    <!-- TIER 3 (Bottom Segment): Cold Brew                                    -->
+    <!-- ===================================================================== -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/cardCoffeeLarge"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        app:shapeAppearanceOverlay="@style/ShapeAppearanceOverlay.DebugPort.SegmentBottom"
+        app:strokeWidth="0dp"
+        app:cardBackgroundColor="?attr/colorSurfaceContainer"
+        android:clickable="true"
+        android:focusable="true"
+        android:foreground="?attr/selectableItemBackground"
+        android:layout_marginBottom="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="14dp">
+
+            <TextView
+                android:layout_width="32dp"
+                android:layout_height="wrap_content"
+                android:text="🧊☕"
+                android:textSize="18sp"
+                android:gravity="center" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="8dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/support_tier_large_title"
+                    android:textAppearance="?attr/textAppearanceTitleMedium"
+                    android:fontFamily="sans-serif-bold"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/support_tier_large_desc"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPriceLarge"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:minWidth="76dp"
+                android:text="@string/support_tier_large_fallback_price"
+                style="@style/Widget.Material3.Button.TonalButton"
+                app:cornerRadius="22dp"
+                android:textAppearance="?attr/textAppearanceLabelLarge"
+                android:fontFamily="sans-serif-bold" />
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Star on GitHub Secondary Button -->
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnSupportGitHub"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:text="@string/support_btn_github"
+        app:icon="@drawable/ic_star"
+        app:iconSize="20dp"
+        app:iconPadding="10dp"
+        app:iconGravity="textStart"
+        android:textAppearance="?attr/textAppearanceTitleSmall"
+        android:fontFamily="sans-serif-medium"
+        style="@style/Widget.Material3.Button.OutlinedButton"
+        app:cornerRadius="24dp" />
+
+</LinearLayout>

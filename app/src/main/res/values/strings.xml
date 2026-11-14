@@ -132,4 +132,89 @@
     <string name="time_1h">1h</string>
     <string name="time_2h">2h</string>
     <string name="time_4h">4h</string>
+
+    <!-- Support / In-App Tipping -->
+    <string name="menu_support">Support Development</string>
+    <string name="support_dialog_title">Support Development</string>
+    <string name="support_dialog_subtitle">Free, open-source &amp; ad-free</string>
+    <string name="support_dialog_desc">DebugPort is completely free and ad-free. If it saved you time or made debugging easier, sending an optional tip is a wonderful way to support ongoing updates!</string>
+    <string name="support_tier_small_title">Small Tip</string>
+    <string name="support_tier_small_desc">A quick boost of encouragement</string>
+    <string name="support_tier_small_fallback_price">Tip 1 €</string>
+    <string name="support_tier_medium_title">Medium Tip</string>
+    <string name="support_tier_medium_desc">A proper developer fuel-up</string>
+    <string name="support_tier_medium_badge">Popular</string>
+    <string name="support_tier_medium_fallback_price">Tip 2 €</string>
+    <string name="support_tier_large_title">Generous Tip</string>
+    <string name="support_tier_large_desc">Powers full nights of coding</string>
+    <string name="support_tier_large_fallback_price">Tip 3 €</string>
+    <string name="support_tip_button_format">Tip %1$s</string>
+    <string name="support_status_loading">Connecting to Google Play&#8230;</string>
+    <string name="support_status_pending">Purchase pending in Google Play&#8230;</string>
+    <string name="support_status_unavailable">Google Play billing is currently unavailable on this device.</string>
+    <string name="support_btn_github">Star on GitHub</string>
+    <string name="support_thank_you_title">Thank You!</string>
+    <string name="support_thank_you_message">Thank you so much for your support! ❤️ It keeps DebugPort actively maintained.</string>
+    <string name="support_footer_title">Support Developer</string>
+    <string name="support_footer_subtitle">Free &amp; ad-free • Optional tip to support development</string>
+    <string name="support_footer_btn">Support / Tip</string>
+    <string name="github_repo_url">https://github.com/dmitrik/DebugPort</string>
+    <string name="desc_support_heart_icon">Support icon</string>
+
+    <!-- Watch Wireless Debugging (Companion Bridge) -->
+    <string name="watch_tile_label">Watch Wireless</string>
+    <string name="watch_tile_sub_offline">Watch offline</string>
+    <string name="watch_tile_sub_syncing">Syncing&#8230;</string>
+    <string name="watch_tile_sub_setup">Setup required</string>
+    <string name="watch_tile_sub_no_wifi">Watch no Wi-Fi</string>
+    <string name="hero_watch_title">Watch Wireless Debugging</string>
+    <string name="hero_watch_offline">Watch offline — connect via Bluetooth</string>
+    <string name="hero_watch_app_missing">Watch companion app not installed</string>
+    <string name="hero_watch_setup_required">Watch permission required</string>
+    <string name="hero_watch_on_active">Watch wireless port active</string>
+    <string name="hero_watch_on_ip">Active on %1$s</string>
+    <string name="hero_watch_off_closed">Watch wireless port closed</string>
+    <string name="hero_watch_syncing">Syncing with watch&#8230;</string>
+
+    <string name="hero_watch_substrip_offline">Tap for watch setup instructions</string>
+    <string name="hero_watch_substrip_app_missing">Install DebugPort on your watch</string>
+    <string name="hero_watch_substrip_perm_missing">Grant WRITE_SECURE_SETTINGS on watch</string>
+    <string name="hero_watch_substrip_ready_wifi">Watch ready • Wi-Fi connected</string>
+    <string name="hero_watch_substrip_ready_wifi_ip">Watch ready • Wi-Fi (%1$s)</string>
+    <string name="hero_watch_substrip_no_wifi">Watch Wi-Fi disconnected / asleep</string>
+
+    <string name="watch_status_connecting">Checking paired watch&#8230;</string>
+    <string name="watch_status_online_named">Connected: %1$s</string>
+    <string name="watch_status_online">Paired watch connected</string>
+    <string name="watch_status_offline">No paired watch connected</string>
+    <string name="watch_status_app_missing">Watch connected • DebugPort Wear missing</string>
+    <string name="watch_readiness_unknown">Waiting for watch status&#8230;</string>
+    <string name="watch_readiness_format">Permission: %1$s  •  Wi-Fi: %2$s</string>
+    <string name="watch_perm_granted">Granted</string>
+    <string name="watch_perm_missing">Required</string>
+    <string name="watch_wifi_on">Connected</string>
+    <string name="watch_wifi_off">Asleep / Off</string>
+
+    <string name="btn_watch_setup_guide">Watch Setup Guide (adb pair &amp; pm grant)</string>
+    <string name="watch_setup_dialog_title">Galaxy Watch Setup</string>
+    <string name="watch_msg_toggle_sent_on">Enabling Watch Wireless Debugging&#8230;</string>
+    <string name="watch_msg_toggle_sent_off">Disabling Watch Wireless Debugging&#8230;</string>
+    <string name="watch_msg_reverted">Watch OS reverted Wireless Debugging to OFF — check Watch Wi-Fi or network trust.</string>
+    <string name="watch_msg_send_failed">Could not reach watch. Check Bluetooth connection.</string>
+
+    <string name="desc_watch_adb_state_icon">Watch Wireless Debugging status icon</string>
+    <string name="desc_watch_readiness_icon">Watch readiness indicator</string>
+    <string name="desc_watch_refresh">Refresh watch status</string>
+    <string name="desc_watch_setup_guide">Open watch setup guide</string>
+    <string name="desc_copy_watch_adb_connect">Copy watch ADB connect command</string>
+    <string name="desc_share_watch_adb_connect">Share watch ADB connect command</string>
+    <string name="watch_endpoint_waiting_ip">Waiting for Watch Wi-Fi IP…</string>
+    <string name="watch_endpoint_check_wifi">Keep Watch connected to Wi-Fi</string>
+    <string name="watch_endpoint_resolving_port">%1$s:&lt;port&gt;</string>
+    <string name="watch_endpoint_discovering_port">Discovering watch TLS port…</string>
+    <string name="share_watch_adb_title">Share Watch ADB Connect Command</string>
+    <string name="desc_watch_session_auto_lock_icon">Watch session auto-lock timer icon</string>
+    <string name="desc_watch_session_timeout_slider">Watch session auto-lock timeout duration slider</string>
+    <string name="watch_session_auto_lock_subtitle">Turn Watch Wi-Fi debugging off automatically</string>
+    <string name="watch_session_auto_lock_unavailable">Connect watch &amp; install DebugPort Wear to configure</string>
 </resources>

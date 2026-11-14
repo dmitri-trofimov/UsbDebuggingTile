@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DebugPort</string>
+    <string name="wear_subtitle">WATCH WIRELESS ADB</string>
+
+    <string name="wear_toggle_on">Wireless ADB: ON</string>
+    <string name="wear_toggle_off">Wireless ADB: OFF</string>
+    <string name="wear_toggle_setup">Grant Permission</string>
+
+    <string name="wear_label_permission">Permission</string>
+    <string name="wear_perm_granted">Granted</string>
+    <string name="wear_perm_missing">Missing (grant via ADB)</string>
+
+    <string name="wear_label_wifi">Wi-Fi</string>
+    <string name="wear_wifi_connected">Connected</string>
+    <string name="wear_wifi_connected_ip">Connected • %1$s</string>
+    <string name="wear_wifi_disconnected">Disconnected / Asleep</string>
+
+    <string name="wear_label_usb_adb">ADB Debugging</string>
+    <string name="wear_state_on">ON</string>
+    <string name="wear_state_off">OFF</string>
+
+    <string name="wear_endpoint_resolving">Resolving port on %1$s…</string>
+    <string name="wear_endpoint_waiting_ip">Waiting for Wi-Fi IP…</string>
+
+    <string name="wear_hint_grant_cmd">Run on PC:\nadb shell pm grant dev.vibecoder.debugport android.permission.WRITE_SECURE_SETTINGS</string>
+    <string name="wear_hint_reverted">System reverted Wireless ADB to OFF. Check Wi-Fi connection, network trust, or ADB Debugging toggle.</string>
+    <string name="wear_hint_toggle_error">Failed to change setting: %1$s</string>
+
+    <string name="wear_btn_wifi">Wi-Fi</string>
+    <string name="wear_btn_dev_options">Dev Opts</string>
+</resources>

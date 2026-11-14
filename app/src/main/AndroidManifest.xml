@@ -50,7 +50,7 @@
         <!-- Quick Settings Tile: USB Debugging -->
         <service
             android:name=".UsbDebugTileService"
-            android:icon="@drawable/ic_qs_adb"
+            android:icon="@drawable/ic_tile_usb"
             android:label="@string/tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">
@@ -62,8 +62,20 @@
         <!-- Quick Settings Tile: Wireless Debugging -->
         <service
             android:name=".WirelessDebugTileService"
-            android:icon="@drawable/ic_qs_wireless_adb"
+            android:icon="@drawable/ic_tile_wireless"
             android:label="@string/wireless_tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Quick Settings Tile Service: Watch Wireless Debugging (Wearable Data Layer) -->
+        <service
+            android:name=".WatchWirelessDebugTileService"
+            android:icon="@drawable/ic_tile_watch"
+            android:label="@string/watch_tile_label"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">
             <intent-filter>

@@ -15,3 +15,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "DebugPort"
 include(":app")
+include(":wear")
+include(":shared")

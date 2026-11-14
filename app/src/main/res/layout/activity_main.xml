@@ -49,9 +49,22 @@
             <include layout="@layout/card_autolock_wireless" />
 
             <!-- ===================================================================== -->
-            <!-- GROUP 3: SHARED DEVICE STATUS & PREREQUISITES                         -->
+            <!-- GROUP 3: WATCH WIRELESS DEBUGGING (COMPANION BRIDGE)                  -->
+            <!-- ===================================================================== -->
+            <include layout="@layout/card_hero_watch" />
+            <include layout="@layout/card_endpoint_watch" />
+            <include layout="@layout/card_status_watch" />
+            <include layout="@layout/card_autolock_watch" />
+
+            <!-- ===================================================================== -->
+            <!-- GROUP 4: SHARED DEVICE STATUS & PREREQUISITES                         -->
             <!-- ===================================================================== -->
             <include layout="@layout/section_device_status" />
+
+            <!-- ===================================================================== -->
+            <!-- GROUP 5: SUPPORT / BUY ME A COFFEE (OPTIONAL)                         -->
+            <!-- ===================================================================== -->
+            <include layout="@layout/card_support_footer" />
 
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>

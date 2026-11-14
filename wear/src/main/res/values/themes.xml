@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.DebugPort.Wear" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/wear_background</item>
+        <item name="android:colorBackground">@color/wear_background</item>
+        <item name="android:statusBarColor">@color/wear_background</item>
+        <item name="android:navigationBarColor">@color/wear_background</item>
+    </style>
+</resources>

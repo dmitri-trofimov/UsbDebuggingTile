@@ -99,7 +99,15 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 - **UI Framework**: Material Components for Android (`com.google.android.material:material:1.12.0`)
 - **Target SDK**: Android 14 (API 34)
 - **Minimum SDK**: Android 11 (API 30)
-- **Core APIs**: `TileService`, `Settings.Global` (`adb_enabled`, `adb_wifi_enabled`), `NsdManager` (`_adb-tls-connect._tcp`), `AlarmManager`, `ContentProvider`
+- **Core APIs**: `TileService`, `Settings.Global` (`adb_enabled`, `adb_wifi_enabled`), `NsdManager` (`_adb-tls-connect._tcp`), `AlarmManager`, `ContentProvider`, `Google Play Billing`
+
+---
+
+## Support the Project
+
+DebugPort is 100% free, ad-free, and open-source. If it saves you time or makes your developer workflow smoother, you can optionally support ongoing development:
+- **Buy me a coffee**: Tap the coffee icon in the top app bar or the footer capsule in the app to support via Google Play / Google Pay.
+- **Star the repository**: Give the project a ⭐ on GitHub to help others discover it.
 
 ---
 

@@ -20,6 +20,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.provider.Settings;
 import android.service.quicksettings.TileService;
 import android.view.View;
@@ -39,12 +40,18 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.widget.NestedScrollView;
 
+import com.android.billingclient.api.ProductDetails;
+import com.android.billingclient.api.Purchase;
+import com.google.android.material.appbar.MaterialToolbar;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.color.DynamicColors;
 import com.google.android.material.snackbar.Snackbar;
 
+import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+
+import dev.vibecoder.debugport.shared.WatchState;
 
 public class MainActivity extends AppCompatActivity {
 
@@ -78,14 +85,19 @@ public class MainActivity extends AppCompatActivity {
     // Modular section controllers
     private UsbSectionController usbController;
     private WirelessSectionController wirelessController;
+    private WatchSectionController watchController;
     private DeviceStatusSectionController statusController;
+    private WatchBridgeClient watchBridgeClient;
+    private long pendingWatchEnableAtMs = 0L;
 
     private ContentObserver adbObserver;
     private ContentObserver wirelessAdbObserver;
     private ContentObserver autoBlockerObserver;
     private BottomSheetDialog permissionBottomSheet;
+    private BottomSheetDialog supportBottomSheet;
     private AlertDialog untrustedWifiDialog;
     private AlertDialog infoDialog;
+    private BillingManager billingManager;
 
     private WirelessEndpointResolver endpointResolver;
     private boolean isAdbObserverRegistered = false;
@@ -94,10 +106,12 @@ public class MainActivity extends AppCompatActivity {
     private boolean isWifiCallbackRegistered = false;
     private boolean isUsbReceiverRegistered = false;
     private boolean pendingScrollToWireless = false;
+    private boolean pendingScrollToWatch = false;
 
     private static final String STATE_PERM_CMD_EXPANDED = "state_perm_cmd_expanded";
     private static final String STATE_BLOCKER_CMD_EXPANDED = "state_blocker_cmd_expanded";
     private static final String STATE_PENDING_SCROLL_WIRELESS = "state_pending_scroll_wireless";
+    private static final String STATE_PENDING_SCROLL_WATCH = "state_pending_scroll_watch";
     private static final String PREF_KEY_NOTIF_REQUESTED = "pref_notif_permission_requested";
 
     private final ActivityResultLauncher<String> notificationPermissionLauncher =
@@ -134,6 +148,7 @@ public class MainActivity extends AppCompatActivity {
         public void run() {
             if (usbController != null) usbController.updateCountdown();
             if (wirelessController != null) wirelessController.updateCountdown();
+            if (watchController != null) watchController.updateCountdown();
             scheduleNextCountdownTickIfNeeded();
         }
     };
@@ -240,6 +255,9 @@ public class MainActivity extends AppCompatActivity {
         });
 
         initControllers(root);
+        initToolbarMenu();
+        initSupportFooter();
+        initBilling();
 
         if (savedInstanceState != null) {
             if (statusController != null) {
@@ -247,6 +265,7 @@ public class MainActivity extends AppCompatActivity {
                 statusController.setAutoBlockerCmdExpanded(savedInstanceState.getBoolean(STATE_BLOCKER_CMD_EXPANDED, false));
             }
             pendingScrollToWireless = savedInstanceState.getBoolean(STATE_PENDING_SCROLL_WIRELESS, false);
+            pendingScrollToWatch = savedInstanceState.getBoolean(STATE_PENDING_SCROLL_WATCH, false);
         }
 
         // Endpoint mDNS Resolver (foreground-only)
@@ -255,6 +274,8 @@ public class MainActivity extends AppCompatActivity {
                 wirelessController.setEndpoint(ipAddress, port);
             }
         });
+
+        watchBridgeClient = new WatchBridgeClient(this, this::handleWatchSnapshotUpdated);
 
         // Content Observers
         adbObserver = new ContentObserver(mainHandler) {
@@ -351,6 +372,53 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
+        watchController = new WatchSectionController(root, new WatchSectionController.Listener() {
+            @Override
+            public void onWatchToggleRequested(@NonNull WatchBridgeClient.Snapshot snapshot) {
+                handleWatchToggleClick(snapshot);
+            }
+
+            @Override
+            public void onWatchRefreshRequested() {
+                if (watchBridgeClient != null) {
+                    watchBridgeClient.refresh();
+                }
+            }
+
+            @Override
+            public void onWatchSetupGuideRequested() {
+                showWatchSetupDialog();
+            }
+
+            @Override
+            public void onWatchAutoDisableChanged(boolean enabled, int timeoutMinutes) {
+                if (watchBridgeClient != null) {
+                    watchBridgeClient.setWatchAutoDisableConfig(enabled, timeoutMinutes, () ->
+                            showSnackbar(getString(R.string.watch_msg_send_failed)));
+                }
+            }
+
+            @Override
+            public void onWatchAutoLockHelpRequested() {
+                showWirelessAutoLockHelpDialog();
+            }
+
+            @Override
+            public void onCopyToClipboard(@NonNull String text, @NonNull String message) {
+                copyToClipboard(text, message);
+            }
+
+            @Override
+            public void onShareText(@NonNull String text, @NonNull String title) {
+                shareText(text, title);
+            }
+
+            @Override
+            public void onShowSnackbar(@NonNull String message) {
+                showSnackbar(message);
+            }
+        });
+
         statusController = new DeviceStatusSectionController(root, new DeviceStatusSectionController.Listener() {
             @Override
             public void onPermissionHelpRequested() {
@@ -411,6 +479,7 @@ public class MainActivity extends AppCompatActivity {
             outState.putBoolean(STATE_BLOCKER_CMD_EXPANDED, statusController.isAutoBlockerCmdExpanded());
         }
         outState.putBoolean(STATE_PENDING_SCROLL_WIRELESS, pendingScrollToWireless);
+        outState.putBoolean(STATE_PENDING_SCROLL_WATCH, pendingScrollToWatch);
     }
 
     private void handleIncomingIntent(Intent intent) {
@@ -428,9 +497,17 @@ public class MainActivity extends AppCompatActivity {
             showUntrustedWifiDialog();
         }
 
-        boolean focusWireless = "wireless".equals(intent.getStringExtra("FOCUS_SECTION"));
+        if (intent.getBooleanExtra("SHOW_WATCH_SETUP", false)) {
+            intent.removeExtra("SHOW_WATCH_SETUP");
+            showWatchSetupDialog();
+        }
+
+        String focusSection = intent.getStringExtra("FOCUS_SECTION");
         intent.removeExtra("FOCUS_SECTION");
-        if (!focusWireless && TileService.ACTION_QS_TILE_PREFERENCES.equals(intent.getAction())) {
+        boolean focusWireless = "wireless".equals(focusSection);
+        boolean focusWatch = "watch".equals(focusSection);
+
+        if (!focusWireless && !focusWatch && TileService.ACTION_QS_TILE_PREFERENCES.equals(intent.getAction())) {
             ComponentName cn = null;
             try {
                 cn = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
@@ -438,30 +515,47 @@ public class MainActivity extends AppCompatActivity {
                         : intent.getParcelableExtra(Intent.EXTRA_COMPONENT_NAME);
             } catch (Exception ignored) {
             }
-            if (cn != null && WirelessDebugTileService.class.getName().equals(cn.getClassName())) {
-                focusWireless = true;
+            if (cn != null) {
+                if (WirelessDebugTileService.class.getName().equals(cn.getClassName())) {
+                    focusWireless = true;
+                } else if (WatchWirelessDebugTileService.class.getName().equals(cn.getClassName())) {
+                    focusWatch = true;
+                }
             }
         }
 
         if (focusWireless) {
             pendingScrollToWireless = true;
         }
+        if (focusWatch) {
+            pendingScrollToWatch = true;
+        }
     }
 
     private void scrollToWirelessIfPending() {
+        if (pendingScrollToWatch) {
+            pendingScrollToWatch = false;
+            pendingScrollToWireless = false;
+            View target = watchController != null ? watchController.getCardWatchHero() : null;
+            scrollToHeroView(target);
+            return;
+        }
         if (!pendingScrollToWireless) return;
         pendingScrollToWireless = false;
-        if (nestedScrollView != null && wirelessController != null && wirelessController.getCardWirelessHero() != null) {
-            final View hero = wirelessController.getCardWirelessHero();
-            final int offsetPx = Math.round(24 * getResources().getDisplayMetrics().density);
-            if (hero.isLaidOut() && hero.getTop() > 0) {
+        View target = wirelessController != null ? wirelessController.getCardWirelessHero() : null;
+        scrollToHeroView(target);
+    }
+
+    private void scrollToHeroView(@Nullable View hero) {
+        if (nestedScrollView == null || hero == null) return;
+        final int offsetPx = Math.round(24 * getResources().getDisplayMetrics().density);
+        if (hero.isLaidOut() && hero.getTop() > 0) {
+            nestedScrollView.smoothScrollTo(0, Math.max(0, hero.getTop() - offsetPx));
+        } else {
+            hero.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 nestedScrollView.smoothScrollTo(0, Math.max(0, hero.getTop() - offsetPx));
-            } else {
-                hero.post(() -> {
-                    if (isFinishing() || isDestroyed()) return;
-                    nestedScrollView.smoothScrollTo(0, Math.max(0, hero.getTop() - offsetPx));
-                });
-            }
+            });
         }
     }
 
@@ -512,9 +606,14 @@ public class MainActivity extends AppCompatActivity {
         registerWifiCallback();
         syncEndpointDiscovery();
 
+        if (watchBridgeClient != null) {
+            watchBridgeClient.startListening();
+        }
+
         AdbControlProvider.setTimerResetListener(() -> {
             if (usbController != null) usbController.updateCountdown();
             if (wirelessController != null) wirelessController.updateCountdown();
+            if (watchController != null) watchController.updateCountdown();
             scheduleNextCountdownTickIfNeeded();
         });
 
@@ -537,6 +636,14 @@ public class MainActivity extends AppCompatActivity {
             permissionBottomSheet.dismiss();
         }
         permissionBottomSheet = null;
+        if (supportBottomSheet != null && supportBottomSheet.isShowing()) {
+            supportBottomSheet.dismiss();
+        }
+        supportBottomSheet = null;
+        if (billingManager != null) {
+            billingManager.destroy();
+            billingManager = null;
+        }
         if (untrustedWifiDialog != null && untrustedWifiDialog.isShowing()) {
             untrustedWifiDialog.dismiss();
         }
@@ -547,6 +654,9 @@ public class MainActivity extends AppCompatActivity {
         infoDialog = null;
         if (endpointResolver != null) {
             endpointResolver.stop();
+        }
+        if (watchBridgeClient != null) {
+            watchBridgeClient.stopListening();
         }
         unregisterWifiCallback();
         unregisterUsbReceiver();
@@ -584,6 +694,9 @@ public class MainActivity extends AppCompatActivity {
 
         if (endpointResolver != null) {
             endpointResolver.stop();
+        }
+        if (watchBridgeClient != null) {
+            watchBridgeClient.stopListening();
         }
 
         unregisterWifiCallback();
@@ -741,6 +854,60 @@ public class MainActivity extends AppCompatActivity {
         showUntrustedWifiDialog();
     }
 
+    private void handleWatchToggleClick(@NonNull WatchBridgeClient.Snapshot snapshot) {
+        if (!snapshot.anyWatchConnected) {
+            showSnackbar(getString(R.string.hero_watch_offline));
+            return;
+        }
+        if (!snapshot.watchAppInstalled) {
+            showWatchSetupDialog();
+            return;
+        }
+        WatchState state = snapshot.watchState;
+        if (state == null) {
+            if (watchBridgeClient != null) {
+                watchBridgeClient.refresh();
+            }
+            showSnackbar(getString(R.string.hero_watch_syncing));
+            return;
+        }
+        if (!state.permissionGranted) {
+            showWatchSetupDialog();
+            return;
+        }
+
+        boolean targetState = !state.wirelessAdbEnabled;
+        pendingWatchEnableAtMs = targetState ? SystemClock.elapsedRealtime() : 0L;
+        showSnackbar(getString(
+                targetState ? R.string.watch_msg_toggle_sent_on : R.string.watch_msg_toggle_sent_off
+        ));
+        if (watchBridgeClient != null) {
+            watchBridgeClient.setWatchWirelessAdbEnabled(
+                    targetState,
+                    () -> {
+                        pendingWatchEnableAtMs = 0L;
+                        showSnackbar(getString(R.string.watch_msg_send_failed));
+                    }
+            );
+        }
+    }
+
+    private void handleWatchSnapshotUpdated(@NonNull WatchBridgeClient.Snapshot snapshot) {
+        if (isFinishing() || isDestroyed()) return;
+        if (watchController != null) {
+            watchController.updateUi(snapshot);
+        }
+        WatchWirelessDebugTileService.requestTileUpdate(this);
+        WatchState state = snapshot.watchState;
+        if (state != null
+                && state.enableReverted
+                && pendingWatchEnableAtMs > 0L
+                && (SystemClock.elapsedRealtime() - pendingWatchEnableAtMs) < 5000L) {
+            pendingWatchEnableAtMs = 0L;
+            showSnackbar(getString(R.string.watch_msg_reverted));
+        }
+    }
+
     private void handleNotificationCardClicked() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             boolean alreadyPrompted = getPreferences(Context.MODE_PRIVATE)
@@ -889,5 +1056,81 @@ public class MainActivity extends AppCompatActivity {
 
     private void showWirelessAutoLockHelpDialog() {
         showInfoDialog(DebugPortDialogHelper.showWirelessAutoLockHelpDialog(this, dialogActionListener));
+    }
+
+    private void showWatchSetupDialog() {
+        showInfoDialog(DebugPortDialogHelper.showWatchSetupDialog(this, dialogActionListener));
+    }
+
+    private void initToolbarMenu() {
+        MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        if (toolbar != null) {
+            toolbar.inflateMenu(R.menu.menu_main);
+            toolbar.setOnMenuItemClickListener(item -> {
+                if (item.getItemId() == R.id.action_support) {
+                    showSupportBottomSheet();
+                    return true;
+                }
+                return false;
+            });
+        }
+    }
+
+    private void initSupportFooter() {
+        View cardFooter = findViewById(R.id.cardSupportFooter);
+        if (cardFooter != null) {
+            cardFooter.setOnClickListener(v -> showSupportBottomSheet());
+        }
+        View btnFooter = findViewById(R.id.btnSupportFooter);
+        if (btnFooter != null) {
+            btnFooter.setOnClickListener(v -> showSupportBottomSheet());
+        }
+    }
+
+    private void initBilling() {
+        billingManager = new BillingManager(this, new BillingManager.BillingCallback() {
+            @Override
+            public void onProductsLoaded(@NonNull Map<String, ProductDetails> products) {
+                if (supportBottomSheet != null && supportBottomSheet.isShowing()) {
+                    DebugPortDialogHelper.updateSupportBottomSheetPrices(supportBottomSheet, products);
+                }
+            }
+
+            @Override
+            public void onPurchaseSuccess(@NonNull Purchase purchase) {
+                if (supportBottomSheet != null && supportBottomSheet.isShowing()) {
+                    supportBottomSheet.dismiss();
+                }
+                DebugPortDialogHelper.showThankYouDialog(MainActivity.this);
+            }
+
+            @Override
+            public void onPurchasePending(@NonNull Purchase purchase) {
+                showSnackbar(getString(R.string.support_status_pending));
+            }
+
+            @Override
+            public void onBillingError(int responseCode, @NonNull String message) {
+                if (supportBottomSheet != null && supportBottomSheet.isShowing()) {
+                    DebugPortDialogHelper.setSupportBottomSheetStatus(
+                            supportBottomSheet,
+                            getString(R.string.support_status_unavailable)
+                    );
+                }
+            }
+        });
+        billingManager.startConnection();
+    }
+
+    private void showSupportBottomSheet() {
+        if (supportBottomSheet != null && supportBottomSheet.isShowing()) return;
+        supportBottomSheet = DebugPortDialogHelper.createSupportBottomSheet(
+                this,
+                billingManager,
+                getString(R.string.github_repo_url)
+        );
+        if (supportBottomSheet != null) {
+            supportBottomSheet.show();
+        }
     }
 }

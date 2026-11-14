@@ -1,18 +1,25 @@
 package dev.vibecoder.debugport;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.View;
+import android.widget.TextView;
 
 import androidx.appcompat.app.AlertDialog;
 import androidx.core.text.HtmlCompat;
 
+import com.android.billingclient.api.ProductDetails;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import java.util.Map;
 
 /**
  * Handles creation and presentation of bottom sheets and educational Material 3 dialogs.
@@ -172,6 +179,10 @@ public final class DebugPortDialogHelper {
         BottomSheetDialog sheet = new BottomSheetDialog(activity);
         sheet.setContentView(R.layout.bottom_sheet_permission);
 
+        BottomSheetBehavior<?> permBehavior = sheet.getBehavior();
+        permBehavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+        permBehavior.setSkipCollapsed(true);
+
         MaterialButton btnOpenDevSettings = sheet.findViewById(R.id.btnOpenDevSettings);
         View btnSheetCopy = sheet.findViewById(R.id.btnSheetCopy);
         View btnSheetShare = sheet.findViewById(R.id.btnSheetShare);
@@ -235,5 +246,160 @@ public final class DebugPortDialogHelper {
             } catch (Exception ignored) {
             }
         }
+    }
+
+    public static BottomSheetDialog createSupportBottomSheet(Activity activity,
+                                                              BillingManager billingManager,
+                                                              String githubUrl) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+
+        BottomSheetDialog sheet = new BottomSheetDialog(activity);
+        sheet.setContentView(R.layout.bottom_sheet_support);
+
+        BottomSheetBehavior<?> behavior = sheet.getBehavior();
+        behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+        behavior.setSkipCollapsed(true);
+
+        View cardSmall = sheet.findViewById(R.id.cardCoffeeSmall);
+        MaterialButton btnSmall = sheet.findViewById(R.id.btnPriceSmall);
+        View cardMedium = sheet.findViewById(R.id.cardCoffeeMedium);
+        MaterialButton btnMedium = sheet.findViewById(R.id.btnPriceMedium);
+        View cardLarge = sheet.findViewById(R.id.cardCoffeeLarge);
+        MaterialButton btnLarge = sheet.findViewById(R.id.btnPriceLarge);
+        TextView textStatus = sheet.findViewById(R.id.textSupportStatus);
+        MaterialButton btnGitHub = sheet.findViewById(R.id.btnSupportGitHub);
+
+        // Prepopulate prices if already loaded
+        updateSupportPriceButton(btnSmall, billingManager != null ? billingManager.getProductDetails(BillingManager.PRODUCT_COFFEE_SMALL) : null);
+        updateSupportPriceButton(btnMedium, billingManager != null ? billingManager.getProductDetails(BillingManager.PRODUCT_COFFEE_MEDIUM) : null);
+        updateSupportPriceButton(btnLarge, billingManager != null ? billingManager.getProductDetails(BillingManager.PRODUCT_COFFEE_LARGE) : null);
+
+        if (billingManager != null && !billingManager.isReady() && textStatus != null) {
+            textStatus.setVisibility(View.VISIBLE);
+            textStatus.setText(R.string.support_status_loading);
+        }
+
+        View.OnClickListener smallClick = v -> {
+            if (billingManager != null) {
+                billingManager.launchPurchaseFlow(activity, BillingManager.PRODUCT_COFFEE_SMALL);
+            }
+        };
+        if (cardSmall != null) cardSmall.setOnClickListener(smallClick);
+        if (btnSmall != null) btnSmall.setOnClickListener(smallClick);
+
+        View.OnClickListener mediumClick = v -> {
+            if (billingManager != null) {
+                billingManager.launchPurchaseFlow(activity, BillingManager.PRODUCT_COFFEE_MEDIUM);
+            }
+        };
+        if (cardMedium != null) cardMedium.setOnClickListener(mediumClick);
+        if (btnMedium != null) btnMedium.setOnClickListener(mediumClick);
+
+        View.OnClickListener largeClick = v -> {
+            if (billingManager != null) {
+                billingManager.launchPurchaseFlow(activity, BillingManager.PRODUCT_COFFEE_LARGE);
+            }
+        };
+        if (cardLarge != null) cardLarge.setOnClickListener(largeClick);
+        if (btnLarge != null) btnLarge.setOnClickListener(largeClick);
+
+        if (btnGitHub != null) {
+            btnGitHub.setOnClickListener(v -> {
+                try {
+                    Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(githubUrl));
+                    activity.startActivity(intent);
+                } catch (Exception ignored) {
+                }
+            });
+        }
+
+        return sheet;
+    }
+
+    public static void updateSupportBottomSheetPrices(BottomSheetDialog sheet, Map<String, ProductDetails> products) {
+        if (sheet == null || !sheet.isShowing() || products == null) return;
+
+        MaterialButton btnSmall = sheet.findViewById(R.id.btnPriceSmall);
+        MaterialButton btnMedium = sheet.findViewById(R.id.btnPriceMedium);
+        MaterialButton btnLarge = sheet.findViewById(R.id.btnPriceLarge);
+        TextView textStatus = sheet.findViewById(R.id.textSupportStatus);
+
+        updateSupportPriceButton(btnSmall, products.get(BillingManager.PRODUCT_COFFEE_SMALL));
+        updateSupportPriceButton(btnMedium, products.get(BillingManager.PRODUCT_COFFEE_MEDIUM));
+        updateSupportPriceButton(btnLarge, products.get(BillingManager.PRODUCT_COFFEE_LARGE));
+
+        if (textStatus != null) {
+            textStatus.setVisibility(View.GONE);
+        }
+    }
+
+    private static void updateSupportPriceButton(MaterialButton button, ProductDetails details) {
+        if (button == null || details == null) return;
+        ProductDetails.OneTimePurchaseOfferDetails offer = details.getOneTimePurchaseOfferDetails();
+        if (offer != null && !TextUtils.isEmpty(offer.getFormattedPrice())) {
+            String formattedPrice = offer.getFormattedPrice();
+            String tipText = button.getContext().getString(R.string.support_tip_button_format, formattedPrice);
+            button.setText(tipText);
+        }
+    }
+
+    public static void setSupportBottomSheetStatus(BottomSheetDialog sheet, String statusMessage) {
+        if (sheet == null || !sheet.isShowing()) return;
+        TextView textStatus = sheet.findViewById(R.id.textSupportStatus);
+        if (textStatus != null) {
+            textStatus.setText(statusMessage);
+            textStatus.setVisibility(View.VISIBLE);
+        }
+    }
+
+    public static AlertDialog showThankYouDialog(Activity activity) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+
+        return new MaterialAlertDialogBuilder(activity)
+                .setIcon(R.drawable.ic_coffee)
+                .setTitle(R.string.support_thank_you_title)
+                .setMessage(R.string.support_thank_you_message)
+                .setPositiveButton(android.R.string.ok, null)
+                .show();
+    }
+
+    public static AlertDialog showWatchSetupDialog(Activity activity, DialogActionListener listener) {
+        if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
+
+        CharSequence msg = HtmlCompat.fromHtml(
+                "<b>1. Enable Wireless Debugging on Watch</b><br>" +
+                "Open <b>Settings → About watch → Software</b> and tap <b>Software version</b> 7 times, then turn on <b>Developer options → ADB debugging</b> and <b>Wireless debugging</b>.<br><br>" +
+                "<b>2. Pair &amp; Connect from PC</b><br>" +
+                "<tt>adb pair &lt;watch-ip&gt;:&lt;pair-port&gt;</tt><br>" +
+                "<tt>adb connect &lt;watch-ip&gt;:&lt;connect-port&gt;</tt><br><br>" +
+                "<b>3. Install DebugPort Wear &amp; Grant Permission</b><br>" +
+                "<tt>adb -s &lt;watch&gt; install -r wear-debug.apk</tt><br>" +
+                "<tt>" + SetupScriptExporter.CMD_GRANT + "</tt><br><br>" +
+                "<i>Tip: Keep Watch on Wi-Fi and check \"Always allow on this network\" once on the watch screen.</i>",
+                HtmlCompat.FROM_HTML_MODE_LEGACY
+        );
+
+        MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity)
+                .setIcon(R.drawable.ic_watch)
+                .setTitle(R.string.watch_setup_dialog_title)
+                .setMessage(msg)
+                .setPositiveButton("Close", null);
+
+        if (listener != null) {
+            builder.setNeutralButton("Copy Grant Cmd", (d, w) ->
+                    listener.onCopyToClipboard(
+                            SetupScriptExporter.CMD_GRANT,
+                            "Copied: " + SetupScriptExporter.CMD_GRANT
+                    )
+            );
+            builder.setNegativeButton("Share Cmd", (d, w) ->
+                    listener.onShareText(
+                            SetupScriptExporter.CMD_GRANT,
+                            "Share Watch ADB Grant Command"
+                    )
+            );
+        }
+
+        return builder.show();
     }
 }
