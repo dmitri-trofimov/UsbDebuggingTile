@@ -621,6 +621,9 @@ public class MainActivity extends AppCompatActivity {
 
         if (watchBridgeClient != null) {
             watchBridgeClient.startListening();
+            if (watchController != null && watchBridgeClient.isHydrated()) {
+                watchController.updateUi(watchBridgeClient.getSnapshot());
+            }
         }
 
         AdbControlProvider.setTimerResetListener(() -> {

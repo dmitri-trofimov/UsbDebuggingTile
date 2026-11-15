@@ -14,6 +14,9 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
+import java.lang.ref.WeakReference;
+import java.util.Objects;
+
 import dev.vibecoder.debugport.shared.WatchState;
 
 /**
@@ -26,6 +29,8 @@ public class WatchWirelessDebugTileService extends TileService {
     private static final int REQ_CODE_WATCH_TILE_OPEN = 230;
     private static final int REQ_CODE_WATCH_TILE_SETUP = 231;
     private static final long ENABLE_VERIFY_WINDOW_MS = 5000L;
+
+    private static volatile WeakReference<WatchWirelessDebugTileService> listeningTileRef = null;
 
     static final class TileSpec {
         final int state;
@@ -42,9 +47,19 @@ public class WatchWirelessDebugTileService extends TileService {
     private WatchBridgeClient.Snapshot latestSnapshot =
             new WatchBridgeClient.Snapshot(false, false, null, null, null);
     private long pendingWatchEnableAtMs = 0L;
+    private volatile boolean isListening = false;
 
     public static void requestTileUpdate(@Nullable Context context) {
         if (context == null) return;
+        WeakReference<WatchWirelessDebugTileService> ref = listeningTileRef;
+        WatchWirelessDebugTileService activeService = ref != null ? ref.get() : null;
+        if (activeService != null && activeService.isListening) {
+            if (activeService.watchBridgeClient != null && activeService.watchBridgeClient.isHydrated()) {
+                activeService.latestSnapshot = activeService.watchBridgeClient.getSnapshot();
+                activeService.updateTileState();
+            }
+            return;
+        }
         try {
             TileService.requestListeningState(
                     context,
@@ -63,16 +78,25 @@ public class WatchWirelessDebugTileService extends TileService {
     @Override
     public void onStartListening() {
         super.onStartListening();
+        isListening = true;
+        listeningTileRef = new WeakReference<>(this);
         if (watchBridgeClient == null) {
             watchBridgeClient = new WatchBridgeClient(this, this::onSnapshotUpdated);
         }
         watchBridgeClient.startListening();
-        latestSnapshot = watchBridgeClient.getSnapshot();
-        updateTileState();
+        if (watchBridgeClient.isHydrated()) {
+            latestSnapshot = watchBridgeClient.getSnapshot();
+            updateTileState();
+        }
     }
 
     @Override
     public void onStopListening() {
+        isListening = false;
+        WeakReference<WatchWirelessDebugTileService> ref = listeningTileRef;
+        if (ref != null && ref.get() == this) {
+            listeningTileRef = null;
+        }
         if (watchBridgeClient != null) {
             watchBridgeClient.stopListening();
         }
@@ -81,6 +105,11 @@ public class WatchWirelessDebugTileService extends TileService {
 
     @Override
     public void onDestroy() {
+        isListening = false;
+        WeakReference<WatchWirelessDebugTileService> ref = listeningTileRef;
+        if (ref != null && ref.get() == this) {
+            listeningTileRef = null;
+        }
         if (watchBridgeClient != null) {
             watchBridgeClient.stopListening();
         }
@@ -156,6 +185,7 @@ public class WatchWirelessDebugTileService extends TileService {
         Tile tile = getQsTile();
         if (tile == null) return;
 
+        String targetLabel = getString(R.string.watch_tile_label);
         TileSpec spec = resolveTileSpec(
                 latestSnapshot,
                 getString(R.string.watch_tile_sub_offline),
@@ -163,10 +193,45 @@ public class WatchWirelessDebugTileService extends TileService {
                 getString(R.string.watch_tile_sub_setup),
                 getString(R.string.watch_tile_sub_no_wifi)
         );
-        tile.setLabel(getString(R.string.watch_tile_label));
+        if (!shouldUpdateTile(
+                tile.getState(),
+                tile.getLabel(),
+                tile.getSubtitle(),
+                spec.state,
+                targetLabel,
+                spec.subtitle
+        )) {
+            return;
+        }
+        tile.setLabel(targetLabel);
         tile.setState(spec.state);
         tile.setSubtitle(spec.subtitle);
         tile.updateTile();
+    }
+
+    static boolean shouldUpdateTile(
+            int currentState,
+            @Nullable CharSequence currentLabel,
+            @Nullable CharSequence currentSubtitle,
+            int targetState,
+            @NonNull String targetLabel,
+            @Nullable String targetSubtitle
+    ) {
+        if (currentState != targetState) {
+            return true;
+        }
+        if (!Objects.equals(normalizeTileText(currentLabel), normalizeTileText(targetLabel))) {
+            return true;
+        }
+        return !Objects.equals(normalizeTileText(currentSubtitle), normalizeTileText(targetSubtitle));
+    }
+
+    @Nullable
+    private static String normalizeTileText(@Nullable CharSequence text) {
+        if (text == null || text.length() == 0) {
+            return null;
+        }
+        return text.toString();
     }
 
     static TileSpec resolveTileSpec(
