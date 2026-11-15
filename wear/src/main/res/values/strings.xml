@@ -29,4 +29,16 @@
 
     <string name="wear_btn_wifi">Wi-Fi</string>
     <string name="wear_btn_dev_options">Dev Opts</string>
+
+    <string name="wear_btn_restart_adb">Restart Wireless ADB</string>
+    <string name="wear_label_keep_wifi">Keep Wi-Fi Awake</string>
+    <string name="wear_label_auto_recover">Auto-Recover ADB</string>
+    <string name="wear_label_battery_opt">Background Battery</string>
+    <string name="wear_battery_unrestricted">Unrestricted</string>
+    <string name="wear_battery_restricted">Restricted (tap to allow)</string>
+
+    <string name="wear_notif_wifi_awake_title">Watch Wi-Fi Kept Awake</string>
+    <string name="wear_notif_wifi_awake_sub">Keeping Wi-Fi active for Wireless ADB</string>
+    <string name="wear_notif_wifi_awake_sub_recover">Keeping Wi-Fi active • Auto-recover on</string>
+    <string name="wear_notif_action_turn_off">Turn Off</string>
 </resources>

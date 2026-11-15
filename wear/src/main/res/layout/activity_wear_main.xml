@@ -64,6 +64,23 @@
             android:textStyle="bold"
             android:visibility="gone" />
 
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnRestartWireless"
+            style="@style/Widget.Material3.Button.TonalButton"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minHeight="36dp"
+            android:paddingHorizontal="12dp"
+            android:text="@string/wear_btn_restart_adb"
+            android:textAllCaps="false"
+            android:textSize="12sp"
+            android:visibility="gone"
+            app:backgroundTint="@color/wear_surface"
+            app:cornerRadius="18dp" />
+
         <TextView
             android:id="@+id/txtDiagnosticBanner"
             android:layout_width="match_parent"
@@ -132,6 +149,104 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="@string/wear_wifi_disconnected"
+                android:textColor="@color/status_warn"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Keep Wi-Fi Awake Row -->
+        <LinearLayout
+            android:id="@+id/rowKeepWifi"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_wear_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/wear_label_keep_wifi"
+                android:textColor="@color/wear_text_secondary"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/txtKeepWifiStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/wear_state_on"
+                android:textColor="@color/status_ok"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Auto-Recover ADB Row -->
+        <LinearLayout
+            android:id="@+id/rowAutoRecover"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_wear_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/wear_label_auto_recover"
+                android:textColor="@color/wear_text_secondary"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/txtAutoRecoverStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/wear_state_on"
+                android:textColor="@color/status_ok"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- Background Battery Row -->
+        <LinearLayout
+            android:id="@+id/rowBatteryOpt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_wear_card"
+            android:clickable="true"
+            android:focusable="true"
+            android:foreground="?attr/selectableItemBackground"
+            android:orientation="vertical"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="8dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/wear_label_battery_opt"
+                android:textColor="@color/wear_text_secondary"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/txtBatteryOptStatus"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="@string/wear_battery_restricted"
                 android:textColor="@color/status_warn"
                 android:textSize="12sp"
                 android:textStyle="bold" />

@@ -14,11 +14,15 @@ public final class WatchBridgeContract {
     public static final String PATH_TOGGLE_WIRELESS_ADB = "/watch/wireless_adb/toggle";
     public static final String PATH_SET_WIRELESS_ADB = "/watch/wireless_adb/set";
     public static final String PATH_SET_AUTO_DISABLE = "/watch/wireless_adb/auto_disable";
+    public static final String PATH_SET_WIFI_KEEP_ALIVE = "/watch/wireless_adb/wifi_keep_alive";
+    public static final String PATH_RESTART_WIRELESS_ADB = "/watch/wireless_adb/restart";
     public static final String PATH_STATE_SYNC = "/watch/wireless_adb/state_sync";
     public static final String PATH_STATE_DATA = "/watch/wireless_adb/state";
 
     public static final int DEFAULT_AUTO_DISABLE_MINUTES = 30;
     public static final int[] AUTO_DISABLE_TIMEOUT_OPTIONS = {5, 15, 30, 60, 120, 240};
+    public static final boolean DEFAULT_KEEP_WIFI_AWAKE = true;
+    public static final boolean DEFAULT_AUTO_RECOVER_ADB = true;
 
     public static final String DATA_ITEM_KEY_PAYLOAD = "payload";
 

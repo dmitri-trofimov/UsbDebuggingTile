@@ -68,4 +68,67 @@ public class WatchStatePayloadTest {
         assertNull(WatchStatePayload.decode(new byte[0]));
         assertNull(WatchStatePayload.decode("not-a-payload".getBytes(StandardCharsets.UTF_8)));
     }
+
+    @Test
+    public void encodeDecode_roundTripsWifiKeepAliveAndBatteryFlags() {
+        WatchState original = new WatchState(
+                true,
+                true,
+                true,
+                false,
+                "192.168.1.44",
+                42001,
+                false,
+                1731523200123L,
+                true,
+                30,
+                900000L,
+                true,
+                true,
+                true
+        );
+        WatchState decoded = WatchStatePayload.decode(WatchStatePayload.encode(original));
+        assertEquals(original, decoded);
+        assertTrue(decoded.keepWifiAwakeEnabled);
+        assertTrue(decoded.autoRecoverAdbEnabled);
+        assertTrue(decoded.ignoringBatteryOptimizations);
+    }
+
+    @Test
+    public void decode_legacyPayloadDefaultsNewFlagsToFalse() {
+        String legacyPayload = "perm=1\n"
+                + "wifi=1\n"
+                + "wireless=1\n"
+                + "usb=0\n"
+                + "ipv4=192.168.1.13\n"
+                + "port=41107\n"
+                + "reverted=0\n"
+                + "ts=1731523200000\n"
+                + "auto_off=1\n"
+                + "auto_off_min=30\n"
+                + "auto_off_rem=120000";
+        WatchState decoded = WatchStatePayload.decode(legacyPayload.getBytes(StandardCharsets.UTF_8));
+        assertEquals(
+                new WatchState(
+                        true,
+                        true,
+                        true,
+                        false,
+                        "192.168.1.13",
+                        41107,
+                        false,
+                        1731523200000L,
+                        true,
+                        30,
+                        120000L,
+                        false,
+                        false,
+                        false
+                ),
+                decoded
+        );
+        assertFalse(decoded.keepWifiAwakeEnabled);
+        assertFalse(decoded.autoRecoverAdbEnabled);
+        assertFalse(decoded.ignoringBatteryOptimizations);
+    }
 }

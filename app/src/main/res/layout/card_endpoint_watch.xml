@@ -65,6 +65,24 @@
                 android:paddingHorizontal="4dp">
 
                 <ImageView
+                    android:id="@+id/btnWatchRestart"
+                    android:layout_width="38dp"
+                    android:layout_height="38dp"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_refresh"
+                    app:tint="?attr/colorOnSurfaceVariant"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/desc_restart_watch_adb"
+                    android:clickable="true"
+                    android:focusable="true" />
+
+                <View
+                    android:layout_width="1dp"
+                    android:layout_height="16dp"
+                    android:background="?attr/colorOutlineVariant"
+                    android:layout_marginHorizontal="2dp" />
+
+                <ImageView
                     android:id="@+id/btnWatchCopy"
                     android:layout_width="38dp"
                     android:layout_height="38dp"

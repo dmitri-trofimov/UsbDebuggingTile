@@ -18,6 +18,9 @@ public final class WatchState {
     public final boolean autoDisableEnabled;
     public final int autoDisableMinutes;
     public final long autoDisableRemainingMs;
+    public final boolean keepWifiAwakeEnabled;
+    public final boolean autoRecoverAdbEnabled;
+    public final boolean ignoringBatteryOptimizations;
 
     public WatchState(
             boolean permissionGranted,
@@ -40,7 +43,10 @@ public final class WatchState {
                 updatedAtMs,
                 false,
                 WatchBridgeContract.DEFAULT_AUTO_DISABLE_MINUTES,
-                0L
+                0L,
+                false,
+                false,
+                false
         );
     }
 
@@ -57,6 +63,40 @@ public final class WatchState {
             int autoDisableMinutes,
             long autoDisableRemainingMs
     ) {
+        this(
+                permissionGranted,
+                wifiConnected,
+                wirelessAdbEnabled,
+                usbAdbEnabled,
+                wifiIpv4,
+                wifiPort,
+                enableReverted,
+                updatedAtMs,
+                autoDisableEnabled,
+                autoDisableMinutes,
+                autoDisableRemainingMs,
+                false,
+                false,
+                false
+        );
+    }
+
+    public WatchState(
+            boolean permissionGranted,
+            boolean wifiConnected,
+            boolean wirelessAdbEnabled,
+            boolean usbAdbEnabled,
+            String wifiIpv4,
+            int wifiPort,
+            boolean enableReverted,
+            long updatedAtMs,
+            boolean autoDisableEnabled,
+            int autoDisableMinutes,
+            long autoDisableRemainingMs,
+            boolean keepWifiAwakeEnabled,
+            boolean autoRecoverAdbEnabled,
+            boolean ignoringBatteryOptimizations
+    ) {
         this.permissionGranted = permissionGranted;
         this.wifiConnected = wifiConnected;
         this.wirelessAdbEnabled = wirelessAdbEnabled;
@@ -70,6 +110,9 @@ public final class WatchState {
                 ? autoDisableMinutes
                 : WatchBridgeContract.DEFAULT_AUTO_DISABLE_MINUTES;
         this.autoDisableRemainingMs = Math.max(0L, autoDisableRemainingMs);
+        this.keepWifiAwakeEnabled = keepWifiAwakeEnabled;
+        this.autoRecoverAdbEnabled = autoRecoverAdbEnabled;
+        this.ignoringBatteryOptimizations = ignoringBatteryOptimizations;
     }
 
     public boolean hasEndpoint() {
@@ -114,6 +157,9 @@ public final class WatchState {
                 && autoDisableEnabled == that.autoDisableEnabled
                 && autoDisableMinutes == that.autoDisableMinutes
                 && autoDisableRemainingMs == that.autoDisableRemainingMs
+                && keepWifiAwakeEnabled == that.keepWifiAwakeEnabled
+                && autoRecoverAdbEnabled == that.autoRecoverAdbEnabled
+                && ignoringBatteryOptimizations == that.ignoringBatteryOptimizations
                 && Objects.equals(wifiIpv4, that.wifiIpv4);
     }
 
@@ -130,7 +176,10 @@ public final class WatchState {
                 updatedAtMs,
                 autoDisableEnabled,
                 autoDisableMinutes,
-                autoDisableRemainingMs
+                autoDisableRemainingMs,
+                keepWifiAwakeEnabled,
+                autoRecoverAdbEnabled,
+                ignoringBatteryOptimizations
         );
     }
 }

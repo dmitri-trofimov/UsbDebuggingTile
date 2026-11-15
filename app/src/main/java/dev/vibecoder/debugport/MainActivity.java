@@ -404,6 +404,19 @@ public class MainActivity extends AppCompatActivity {
             }
 
             @Override
+            public void onWatchRestartAdbRequested(@NonNull WatchBridgeClient.Snapshot snapshot) {
+                handleWatchRestartClick(snapshot);
+            }
+
+            @Override
+            public void onWatchWifiKeepAliveChanged(boolean keepWifiAwake, boolean autoRecoverAdb) {
+                if (watchBridgeClient != null) {
+                    watchBridgeClient.setWatchWifiKeepAliveConfig(keepWifiAwake, autoRecoverAdb, () ->
+                            showSnackbar(getString(R.string.watch_msg_send_failed)));
+                }
+            }
+
+            @Override
             public void onCopyToClipboard(@NonNull String text, @NonNull String message) {
                 copyToClipboard(text, message);
             }
@@ -889,6 +902,38 @@ public class MainActivity extends AppCompatActivity {
                         showSnackbar(getString(R.string.watch_msg_send_failed));
                     }
             );
+        }
+    }
+
+    private void handleWatchRestartClick(@NonNull WatchBridgeClient.Snapshot snapshot) {
+        if (!snapshot.anyWatchConnected) {
+            showSnackbar(getString(R.string.hero_watch_offline));
+            return;
+        }
+        if (!snapshot.watchAppInstalled) {
+            showWatchSetupDialog();
+            return;
+        }
+        WatchState state = snapshot.watchState;
+        if (state == null) {
+            if (watchBridgeClient != null) {
+                watchBridgeClient.refresh();
+            }
+            showSnackbar(getString(R.string.hero_watch_syncing));
+            return;
+        }
+        if (!state.permissionGranted) {
+            showWatchSetupDialog();
+            return;
+        }
+
+        pendingWatchEnableAtMs = SystemClock.elapsedRealtime();
+        showSnackbar(getString(R.string.watch_msg_restarting_adb));
+        if (watchBridgeClient != null) {
+            watchBridgeClient.restartWatchWirelessAdb(() -> {
+                pendingWatchEnableAtMs = 0L;
+                showSnackbar(getString(R.string.watch_msg_send_failed));
+            });
         }
     }
 

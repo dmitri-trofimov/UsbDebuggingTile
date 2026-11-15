@@ -1,6 +1,7 @@
 package dev.vibecoder.debugport.wear;
 
 import android.Manifest;
+import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
@@ -10,8 +11,10 @@ import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.Settings;
 import android.service.quicksettings.TileService;
 
@@ -203,6 +206,29 @@ public final class WatchAdbHelper {
 
     static boolean didEnableRevert(boolean intendedEnabled, boolean actualEnabled) {
         return intendedEnabled && !actualEnabled;
+    }
+
+    public static boolean isIgnoringBatteryOptimizations(Context context) {
+        if (context == null) return false;
+        try {
+            PowerManager pm = (PowerManager) context.getSystemService(Context.POWER_SERVICE);
+            return pm != null && pm.isIgnoringBatteryOptimizations(context.getPackageName());
+        } catch (Exception ignored) {
+            return false;
+        }
+    }
+
+    @SuppressLint("BatteryLife")
+    public static void requestIgnoreBatteryOptimizations(Context context) {
+        if (context == null) return;
+        Uri packageUri = Uri.parse("package:" + context.getPackageName());
+        if (tryStartActivity(context, new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, packageUri))) {
+            return;
+        }
+        if (tryStartActivity(context, new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))) {
+            return;
+        }
+        tryStartActivity(context, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri));
     }
 
     public static void openWifiSettings(Context context) {

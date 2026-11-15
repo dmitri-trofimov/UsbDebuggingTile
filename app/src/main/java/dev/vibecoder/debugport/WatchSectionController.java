@@ -33,9 +33,11 @@ public class WatchSectionController {
 
     public interface Listener {
         void onWatchToggleRequested(@NonNull WatchBridgeClient.Snapshot snapshot);
+        void onWatchRestartAdbRequested(@NonNull WatchBridgeClient.Snapshot snapshot);
         void onWatchRefreshRequested();
         void onWatchSetupGuideRequested();
         void onWatchAutoDisableChanged(boolean enabled, int timeoutMinutes);
+        void onWatchWifiKeepAliveChanged(boolean keepWifiAwake, boolean autoRecoverAdb);
         void onWatchAutoLockHelpRequested();
         void onCopyToClipboard(@NonNull String text, @NonNull String message);
         void onShareText(@NonNull String text, @NonNull String title);
@@ -57,6 +59,7 @@ public class WatchSectionController {
     private final MaterialCardView cardWatchEndpoint;
     private final TextView textWatchEndpoint;
     private final TextView textWatchEndpointSub;
+    private final View btnWatchRestart;
     private final View btnWatchCopy;
     private final View btnWatchShare;
 
@@ -64,6 +67,16 @@ public class WatchSectionController {
     private final TextView textWatchReadinessLine;
     private final View btnWatchRefresh;
     private final View btnWatchSetupGuide;
+
+    private final MaterialCardView cardWatchKeepWifiContainer;
+    private final View layoutWatchKeepWifiHeader;
+    private final MaterialCardView cardIconWatchKeepWifi;
+    private final ImageView iconWatchKeepWifi;
+    private final MaterialSwitch switchWatchKeepWifi;
+    private final View layoutWatchKeepWifiDetails;
+    private final View layoutWatchAutoRecoverRow;
+    private final MaterialSwitch switchWatchAutoRecover;
+    private final TextView textWatchKeepWifiStatus;
 
     private final MaterialCardView cardWatchAutoDisableContainer;
     private final View layoutWatchAutoDisableHeader;
@@ -83,13 +96,11 @@ public class WatchSectionController {
     private boolean expiryRefreshRequested = false;
 
     private Boolean lastWatchWirelessState = null;
-    private Boolean lastWatchAutoDisableState = null;
     private boolean isSyncingSlider = false;
     private boolean isUserDraggingSlider = false;
     private ValueAnimator heroColorAnimator = null;
-    private ValueAnimator autoDisableColorAnimator = null;
-    private int currentAutoDisableIconBg;
-    private int currentAutoDisableIconTint;
+    private final SegmentRevealHelper keepWifiRevealHelper = new SegmentRevealHelper();
+    private final SegmentRevealHelper autoDisableRevealHelper = new SegmentRevealHelper();
     private int currentHeroCardBg;
     private int currentSquircleBg;
     private int currentIconTint;
@@ -114,6 +125,7 @@ public class WatchSectionController {
         cardWatchEndpoint = root.findViewById(R.id.cardWatchEndpoint);
         textWatchEndpoint = root.findViewById(R.id.textWatchEndpoint);
         textWatchEndpointSub = root.findViewById(R.id.textWatchEndpointSub);
+        btnWatchRestart = root.findViewById(R.id.btnWatchRestart);
         btnWatchCopy = root.findViewById(R.id.btnWatchCopy);
         btnWatchShare = root.findViewById(R.id.btnWatchShare);
 
@@ -121,6 +133,16 @@ public class WatchSectionController {
         textWatchReadinessLine = root.findViewById(R.id.textWatchReadinessLine);
         btnWatchRefresh = root.findViewById(R.id.btnWatchRefresh);
         btnWatchSetupGuide = root.findViewById(R.id.btnWatchSetupGuide);
+
+        cardWatchKeepWifiContainer = root.findViewById(R.id.cardWatchKeepWifiContainer);
+        layoutWatchKeepWifiHeader = root.findViewById(R.id.layoutWatchKeepWifiHeader);
+        cardIconWatchKeepWifi = root.findViewById(R.id.cardIconWatchKeepWifi);
+        iconWatchKeepWifi = root.findViewById(R.id.iconWatchKeepWifi);
+        switchWatchKeepWifi = root.findViewById(R.id.switchWatchKeepWifi);
+        layoutWatchKeepWifiDetails = root.findViewById(R.id.layoutWatchKeepWifiDetails);
+        layoutWatchAutoRecoverRow = root.findViewById(R.id.layoutWatchAutoRecoverRow);
+        switchWatchAutoRecover = root.findViewById(R.id.switchWatchAutoRecover);
+        textWatchKeepWifiStatus = root.findViewById(R.id.textWatchKeepWifiStatus);
 
         cardWatchAutoDisableContainer = root.findViewById(R.id.cardWatchAutoDisableContainer);
         layoutWatchAutoDisableHeader = root.findViewById(R.id.layoutWatchAutoDisableHeader);
@@ -136,6 +158,12 @@ public class WatchSectionController {
 
         if (switchWatchHeroAdb != null) {
             switchWatchHeroAdb.setThumbIconDrawable(null);
+        }
+        if (switchWatchKeepWifi != null) {
+            switchWatchKeepWifi.setThumbIconDrawable(null);
+        }
+        if (switchWatchAutoRecover != null) {
+            switchWatchAutoRecover.setThumbIconDrawable(null);
         }
         if (switchWatchAutoDisable != null) {
             switchWatchAutoDisable.setThumbIconDrawable(null);
@@ -166,6 +194,10 @@ public class WatchSectionController {
             btnWatchSetupGuide.setOnClickListener(v -> this.listener.onWatchSetupGuideRequested());
         }
 
+        if (btnWatchRestart != null) {
+            btnWatchRestart.setOnClickListener(v -> this.listener.onWatchRestartAdbRequested(currentSnapshot));
+        }
+
         if (btnWatchCopy != null) {
             btnWatchCopy.setOnClickListener(v -> {
                 String cmd = getWatchConnectCommand();
@@ -188,6 +220,7 @@ public class WatchSectionController {
             });
         }
 
+        setupKeepWifiListeners();
         setupAutoDisableListeners();
 
         updateUi(currentSnapshot);
@@ -273,6 +306,25 @@ public class WatchSectionController {
 
         updateEndpointCard(isWatchWirelessOn, state);
         updateStatusCard(snapshot);
+        int colorOnSecondary = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSecondary, 0);
+        int colorSecondaryContainer = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSecondaryContainer, 0);
+        int colorOnSecondaryContainer = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSecondaryContainer, 0);
+        updateKeepWifiUi(
+                snapshot,
+                isWatchWirelessOn,
+                wirelessAccent,
+                onWirelessAccent,
+                wirelessAccentContainer,
+                onWirelessAccentContainer,
+                colorSecondary,
+                colorOnSecondary,
+                colorSecondaryContainer,
+                colorOnSecondaryContainer,
+                colorSurfaceContainerHighest,
+                colorOnSurfaceVariant,
+                colorOutlineVariant,
+                colorOutline
+        );
         updateAutoDisableUi(
                 snapshot,
                 isWatchWirelessOn,
@@ -281,9 +333,9 @@ public class WatchSectionController {
                 wirelessAccentContainer,
                 onWirelessAccentContainer,
                 colorSecondary,
-                MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSecondary, 0),
-                MaterialColors.getColor(context, com.google.android.material.R.attr.colorSecondaryContainer, 0),
-                MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSecondaryContainer, 0),
+                colorOnSecondary,
+                colorSecondaryContainer,
+                colorOnSecondaryContainer,
                 colorSurfaceContainerHighest,
                 colorOnSurfaceVariant,
                 colorOutlineVariant,
@@ -508,21 +560,107 @@ public class WatchSectionController {
         if (textWatchHeroSubstrip != null) textWatchHeroSubstrip.setTextColor(substripTextColor);
     }
 
-    private void setupAutoDisableListeners() {
-        if (cardWatchAutoDisableContainer != null) {
-            cardWatchAutoDisableContainer.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-                @Override
-                public void onViewAttachedToWindow(@NonNull View v) {}
+    private void setupKeepWifiListeners() {
+        keepWifiRevealHelper.attachDetachListener(cardWatchKeepWifiContainer);
 
-                @Override
-                public void onViewDetachedFromWindow(@NonNull View v) {
-                    if (autoDisableColorAnimator != null) {
-                        autoDisableColorAnimator.cancel();
-                        autoDisableColorAnimator = null;
-                    }
+        if (layoutWatchKeepWifiHeader != null) {
+            layoutWatchKeepWifiHeader.setOnClickListener(v -> {
+                if (switchWatchKeepWifi != null && switchWatchKeepWifi.isEnabled()) {
+                    switchWatchKeepWifi.toggle();
                 }
             });
         }
+
+        if (layoutWatchAutoRecoverRow != null) {
+            layoutWatchAutoRecoverRow.setOnClickListener(v -> {
+                if (switchWatchAutoRecover != null && switchWatchAutoRecover.isEnabled()) {
+                    switchWatchAutoRecover.toggle();
+                }
+            });
+        }
+    }
+
+    private void updateKeepWifiUi(
+            @NonNull WatchBridgeClient.Snapshot snapshot,
+            boolean isWatchWirelessOn,
+            int wirelessAccent,
+            int onWirelessAccent,
+            int wirelessAccentContainer,
+            int onWirelessAccentContainer,
+            int colorSecondary,
+            int colorOnSecondary,
+            int colorSecondaryContainer,
+            int colorOnSecondaryContainer,
+            int colorSurfaceContainerHighest,
+            int colorOnSurfaceVariant,
+            int colorOutlineVariant,
+            int colorOutline
+    ) {
+        if (switchWatchKeepWifi == null) return;
+
+        WatchState state = snapshot.watchState;
+        boolean canConfigure = snapshot.anyWatchConnected && snapshot.watchAppInstalled && state != null;
+        boolean isKeepWifiOn = canConfigure && state.keepWifiAwakeEnabled;
+        boolean isAutoRecoverOn = canConfigure && state.autoRecoverAdbEnabled;
+
+        int accent = isWatchWirelessOn ? wirelessAccent : colorSecondary;
+        int onAccent = isWatchWirelessOn ? onWirelessAccent : colorOnSecondary;
+        int accentContainer = isWatchWirelessOn ? wirelessAccentContainer : colorSecondaryContainer;
+        int onAccentContainer = isWatchWirelessOn ? onWirelessAccentContainer : colorOnSecondaryContainer;
+
+        DebugPortUiUtils.applySwitchAccent(switchWatchKeepWifi, accent, onAccent,
+                colorSurfaceContainerHighest, colorOutlineVariant, colorOutline);
+        DebugPortUiUtils.applySwitchAccent(switchWatchAutoRecover, accent, onAccent,
+                colorSurfaceContainerHighest, colorOutlineVariant, colorOutline);
+
+        switchWatchKeepWifi.setEnabled(canConfigure);
+        switchWatchKeepWifi.setOnCheckedChangeListener(null);
+        switchWatchKeepWifi.setChecked(isKeepWifiOn);
+        switchWatchKeepWifi.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            boolean recover = switchWatchAutoRecover != null
+                    ? switchWatchAutoRecover.isChecked()
+                    : (state != null && state.autoRecoverAdbEnabled);
+            listener.onWatchWifiKeepAliveChanged(isChecked, recover);
+        });
+
+        if (switchWatchAutoRecover != null) {
+            switchWatchAutoRecover.setEnabled(canConfigure && isKeepWifiOn);
+            switchWatchAutoRecover.setOnCheckedChangeListener(null);
+            switchWatchAutoRecover.setChecked(isAutoRecoverOn);
+            switchWatchAutoRecover.setOnCheckedChangeListener((buttonView, isChecked) ->
+                    listener.onWatchWifiKeepAliveChanged(switchWatchKeepWifi.isChecked(), isChecked));
+        }
+
+        int targetIconBg = isKeepWifiOn ? accentContainer : colorSurfaceContainerHighest;
+        int targetIconTint = isKeepWifiOn ? onAccentContainer : colorOnSurfaceVariant;
+        keepWifiRevealHelper.update(
+                cardWatchKeepWifiContainer,
+                layoutWatchKeepWifiDetails,
+                cardIconWatchKeepWifi,
+                iconWatchKeepWifi,
+                isKeepWifiOn,
+                targetIconBg,
+                targetIconTint
+        );
+
+        if (textWatchKeepWifiStatus != null && state != null) {
+            boolean unrestricted = state.ignoringBatteryOptimizations;
+            if (isWatchWirelessOn && isKeepWifiOn) {
+                textWatchKeepWifiStatus.setText(unrestricted
+                        ? R.string.watch_keep_wifi_status_active
+                        : R.string.watch_keep_wifi_status_active_battery_hint);
+                textWatchKeepWifiStatus.setTextColor(unrestricted ? wirelessAccent : colorOnSurfaceVariant);
+            } else {
+                textWatchKeepWifiStatus.setText(unrestricted
+                        ? R.string.watch_keep_wifi_status_armed
+                        : R.string.watch_keep_wifi_status_armed_battery_hint);
+                textWatchKeepWifiStatus.setTextColor(colorOnSurfaceVariant);
+            }
+        }
+    }
+
+    private void setupAutoDisableListeners() {
+        autoDisableRevealHelper.attachDetachListener(cardWatchAutoDisableContainer);
 
         if (btnWatchAutoLockHelp != null) {
             btnWatchAutoLockHelp.setOnClickListener(v -> listener.onWatchAutoLockHelpRequested());
@@ -619,57 +757,15 @@ public class WatchSectionController {
 
         int targetIconBg = isAutoDisableOn ? accentContainer : colorSurfaceContainerHighest;
         int targetIconTint = isAutoDisableOn ? onAccentContainer : colorOnSurfaceVariant;
-
-        if (lastWatchAutoDisableState == null) {
-            if (layoutWatchAutoDisableDetails != null) {
-                layoutWatchAutoDisableDetails.setVisibility(isAutoDisableOn ? View.VISIBLE : View.GONE);
-            }
-            if (cardIconWatchAutoDisable != null) cardIconWatchAutoDisable.setCardBackgroundColor(targetIconBg);
-            if (iconWatchAutoDisable != null) iconWatchAutoDisable.setColorFilter(targetIconTint);
-            currentAutoDisableIconBg = targetIconBg;
-            currentAutoDisableIconTint = targetIconTint;
-            lastWatchAutoDisableState = isAutoDisableOn;
-        } else if (lastWatchAutoDisableState != isAutoDisableOn) {
-            if (cardWatchAutoDisableContainer != null && cardWatchAutoDisableContainer.getParent() instanceof ViewGroup) {
-                AutoTransition transition = new AutoTransition();
-                transition.setOrdering(AutoTransition.ORDERING_TOGETHER);
-                transition.setDuration(250);
-                transition.setInterpolator(new FastOutSlowInInterpolator());
-                TransitionManager.beginDelayedTransition((ViewGroup) cardWatchAutoDisableContainer.getParent(), transition);
-            }
-            if (layoutWatchAutoDisableDetails != null) {
-                layoutWatchAutoDisableDetails.setVisibility(isAutoDisableOn ? View.VISIBLE : View.GONE);
-            }
-            if (autoDisableColorAnimator != null) {
-                autoDisableColorAnimator.cancel();
-            }
-            final int fromBg = currentAutoDisableIconBg;
-            final int fromTint = currentAutoDisableIconTint;
-            final ArgbEvaluator evaluator = new ArgbEvaluator();
-            autoDisableColorAnimator = ValueAnimator.ofFloat(0f, 1f);
-            autoDisableColorAnimator.setDuration(250);
-            autoDisableColorAnimator.setInterpolator(new FastOutSlowInInterpolator());
-            autoDisableColorAnimator.addUpdateListener(anim -> {
-                float frac = anim.getAnimatedFraction();
-                currentAutoDisableIconBg = (int) evaluator.evaluate(frac, fromBg, targetIconBg);
-                currentAutoDisableIconTint = (int) evaluator.evaluate(frac, fromTint, targetIconTint);
-                if (cardIconWatchAutoDisable != null) cardIconWatchAutoDisable.setCardBackgroundColor(currentAutoDisableIconBg);
-                if (iconWatchAutoDisable != null) iconWatchAutoDisable.setColorFilter(currentAutoDisableIconTint);
-            });
-            autoDisableColorAnimator.addListener(new AnimatorListenerAdapter() {
-                @Override
-                public void onAnimationEnd(Animator animation) {
-                    autoDisableColorAnimator = null;
-                }
-            });
-            autoDisableColorAnimator.start();
-            lastWatchAutoDisableState = isAutoDisableOn;
-        } else if (autoDisableColorAnimator == null) {
-            if (cardIconWatchAutoDisable != null) cardIconWatchAutoDisable.setCardBackgroundColor(targetIconBg);
-            if (iconWatchAutoDisable != null) iconWatchAutoDisable.setColorFilter(targetIconTint);
-            currentAutoDisableIconBg = targetIconBg;
-            currentAutoDisableIconTint = targetIconTint;
-        }
+        autoDisableRevealHelper.update(
+                cardWatchAutoDisableContainer,
+                layoutWatchAutoDisableDetails,
+                cardIconWatchAutoDisable,
+                iconWatchAutoDisable,
+                isAutoDisableOn,
+                targetIconBg,
+                targetIconTint
+        );
 
         if (sliderWatchTimeout != null && !isUserDraggingSlider) {
             int targetIdx = AutoLockUtils.getIndexForTimeout(
@@ -735,6 +831,102 @@ public class WatchSectionController {
                 expiryRefreshRequested = true;
                 listener.onWatchRefreshRequested();
             }
+        }
+    }
+
+    /**
+     * Animates segmented card expand/collapse transitions and squircle icon tinting without
+     * duplicating animator lifecycle tracking across collapsible Watch cards.
+     */
+    private static final class SegmentRevealHelper {
+        private Boolean lastExpandedState = null;
+        private ValueAnimator colorAnimator = null;
+        private int currentBg = 0;
+        private int currentTint = 0;
+
+        void attachDetachListener(@Nullable View container) {
+            if (container == null) return;
+            container.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {}
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    if (colorAnimator != null) {
+                        colorAnimator.cancel();
+                        colorAnimator = null;
+                    }
+                }
+            });
+        }
+
+        void update(
+                @Nullable View container,
+                @Nullable View detailsView,
+                @Nullable MaterialCardView iconCard,
+                @Nullable ImageView iconView,
+                boolean expanded,
+                int targetBg,
+                int targetTint
+        ) {
+            if (lastExpandedState == null) {
+                if (detailsView != null) {
+                    detailsView.setVisibility(expanded ? View.VISIBLE : View.GONE);
+                }
+                applyColors(iconCard, iconView, targetBg, targetTint);
+                lastExpandedState = expanded;
+            } else if (lastExpandedState != expanded) {
+                if (container != null && container.getParent() instanceof ViewGroup) {
+                    AutoTransition transition = new AutoTransition();
+                    transition.setOrdering(AutoTransition.ORDERING_TOGETHER);
+                    transition.setDuration(250);
+                    transition.setInterpolator(new FastOutSlowInInterpolator());
+                    TransitionManager.beginDelayedTransition((ViewGroup) container.getParent(), transition);
+                }
+                if (detailsView != null) {
+                    detailsView.setVisibility(expanded ? View.VISIBLE : View.GONE);
+                }
+                if (colorAnimator != null) {
+                    colorAnimator.cancel();
+                }
+                final int fromBg = currentBg;
+                final int fromTint = currentTint;
+                final ArgbEvaluator evaluator = new ArgbEvaluator();
+                colorAnimator = ValueAnimator.ofFloat(0f, 1f);
+                colorAnimator.setDuration(250);
+                colorAnimator.setInterpolator(new FastOutSlowInInterpolator());
+                colorAnimator.addUpdateListener(anim -> {
+                    float frac = anim.getAnimatedFraction();
+                    applyColors(
+                            iconCard,
+                            iconView,
+                            (int) evaluator.evaluate(frac, fromBg, targetBg),
+                            (int) evaluator.evaluate(frac, fromTint, targetTint)
+                    );
+                });
+                colorAnimator.addListener(new AnimatorListenerAdapter() {
+                    @Override
+                    public void onAnimationEnd(Animator animation) {
+                        colorAnimator = null;
+                    }
+                });
+                colorAnimator.start();
+                lastExpandedState = expanded;
+            } else if (colorAnimator == null) {
+                applyColors(iconCard, iconView, targetBg, targetTint);
+            }
+        }
+
+        private void applyColors(
+                @Nullable MaterialCardView iconCard,
+                @Nullable ImageView iconView,
+                int bg,
+                int tint
+        ) {
+            currentBg = bg;
+            currentTint = tint;
+            if (iconCard != null) iconCard.setCardBackgroundColor(bg);
+            if (iconView != null) iconView.setColorFilter(tint);
         }
     }
 }

@@ -375,6 +375,9 @@ public final class DebugPortDialogHelper {
                 "<b>3. Install DebugPort Wear &amp; Grant Permission</b><br>" +
                 "<tt>adb -s &lt;watch&gt; install -r wear-debug.apk</tt><br>" +
                 "<tt>" + SetupScriptExporter.CMD_GRANT + "</tt><br><br>" +
+                "<b>4. Optional: Keep Watch Wi-Fi Awake Uninterrupted</b><br>" +
+                "In DebugPort on your watch, set <b>Background Battery → Unrestricted</b> or run:<br>" +
+                "<tt>adb -s &lt;watch&gt; shell dumpsys deviceidle whitelist +dev.vibecoder.debugport</tt><br><br>" +
                 "<i>Tip: Keep Watch on Wi-Fi and check \"Always allow on this network\" once on the watch screen.</i>",
                 HtmlCompat.FROM_HTML_MODE_LEGACY
         );

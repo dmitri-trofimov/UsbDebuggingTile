@@ -172,6 +172,16 @@ public class WatchBridgeClient {
         sendMessageToWatch(WatchBridgeContract.PATH_SET_AUTO_DISABLE, payload, onFailure);
     }
 
+    public void setWatchWifiKeepAliveConfig(boolean keepWifiAwake, boolean autoRecoverAdb, @Nullable Runnable onFailure) {
+        String raw = (keepWifiAwake ? "1" : "0") + "," + (autoRecoverAdb ? "1" : "0");
+        byte[] payload = raw.getBytes(StandardCharsets.UTF_8);
+        sendMessageToWatch(WatchBridgeContract.PATH_SET_WIFI_KEEP_ALIVE, payload, onFailure);
+    }
+
+    public void restartWatchWirelessAdb(@Nullable Runnable onFailure) {
+        sendMessageToWatch(WatchBridgeContract.PATH_RESTART_WIRELESS_ADB, new byte[0], onFailure);
+    }
+
     private void sendMessageToWatch(@NonNull String path, @NonNull byte[] payload, @Nullable Runnable onFailure) {
         String targetNode = watchNodeId;
         if (targetNode == null || targetNode.isEmpty()) {

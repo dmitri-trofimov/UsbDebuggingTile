@@ -18,6 +18,9 @@ public final class WatchStatePayload {
     private static final String KEY_AUTO_DISABLE_ENABLED = "auto_off";
     private static final String KEY_AUTO_DISABLE_MINUTES = "auto_off_min";
     private static final String KEY_AUTO_DISABLE_REMAINING_MS = "auto_off_rem";
+    private static final String KEY_KEEP_WIFI_AWAKE = "keep_wifi";
+    private static final String KEY_AUTO_RECOVER_ADB = "auto_recover";
+    private static final String KEY_IGNORING_BATTERY_OPT = "batt_unrestricted";
 
     private WatchStatePayload() {
     }
@@ -37,7 +40,10 @@ public final class WatchStatePayload {
                 + KEY_UPDATED_AT + "=" + state.updatedAtMs + "\n"
                 + KEY_AUTO_DISABLE_ENABLED + "=" + (state.autoDisableEnabled ? "1" : "0") + "\n"
                 + KEY_AUTO_DISABLE_MINUTES + "=" + state.autoDisableMinutes + "\n"
-                + KEY_AUTO_DISABLE_REMAINING_MS + "=" + state.autoDisableRemainingMs;
+                + KEY_AUTO_DISABLE_REMAINING_MS + "=" + state.autoDisableRemainingMs + "\n"
+                + KEY_KEEP_WIFI_AWAKE + "=" + (state.keepWifiAwakeEnabled ? "1" : "0") + "\n"
+                + KEY_AUTO_RECOVER_ADB + "=" + (state.autoRecoverAdbEnabled ? "1" : "0") + "\n"
+                + KEY_IGNORING_BATTERY_OPT + "=" + (state.ignoringBatteryOptimizations ? "1" : "0");
         return payload.getBytes(StandardCharsets.UTF_8);
     }
 
@@ -59,6 +65,9 @@ public final class WatchStatePayload {
         boolean autoDisableEnabled = false;
         int autoDisableMinutes = WatchBridgeContract.DEFAULT_AUTO_DISABLE_MINUTES;
         long autoDisableRemainingMs = 0L;
+        boolean keepWifiAwake = false;
+        boolean autoRecoverAdb = false;
+        boolean ignoringBatteryOpt = false;
         boolean hasAnyKnownKey = false;
 
         for (String line : lines) {
@@ -111,6 +120,18 @@ public final class WatchStatePayload {
                     autoDisableRemainingMs = parseLongSafe(val, 0L);
                     hasAnyKnownKey = true;
                     break;
+                case KEY_KEEP_WIFI_AWAKE:
+                    keepWifiAwake = "1".equals(val);
+                    hasAnyKnownKey = true;
+                    break;
+                case KEY_AUTO_RECOVER_ADB:
+                    autoRecoverAdb = "1".equals(val);
+                    hasAnyKnownKey = true;
+                    break;
+                case KEY_IGNORING_BATTERY_OPT:
+                    ignoringBatteryOpt = "1".equals(val);
+                    hasAnyKnownKey = true;
+                    break;
                 default:
                     break;
             }
@@ -130,7 +151,10 @@ public final class WatchStatePayload {
                 ts,
                 autoDisableEnabled,
                 autoDisableMinutes,
-                autoDisableRemainingMs
+                autoDisableRemainingMs,
+                keepWifiAwake,
+                autoRecoverAdb,
+                ignoringBatteryOpt
         );
     }
 

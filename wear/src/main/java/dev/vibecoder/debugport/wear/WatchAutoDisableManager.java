@@ -27,6 +27,8 @@ public final class WatchAutoDisableManager {
 
     public static final String ACTION_WATCH_AUTO_DISABLE =
             "dev.vibecoder.debugport.wear.action.WATCH_AUTO_DISABLE";
+    public static final String ACTION_WATCH_MANUAL_DISABLE =
+            "dev.vibecoder.debugport.wear.action.WATCH_MANUAL_DISABLE";
     private static final int REQ_CODE_ALARM = 401;
 
     private WatchAutoDisableManager() {
@@ -161,9 +163,10 @@ public final class WatchAutoDisableManager {
         if (context == null) return;
         Context appContext = context.getApplicationContext();
         cancelTimeout(appContext);
+        WatchAdbCycleHelper.cancelRestart();
         WatchEndpointResolver.stopActiveProbe();
         WatchEndpointResolver.clearCache();
-        WatchWifiWakeManager.release(appContext);
+        WatchWifiWakeManager.onExplicitDisable(appContext);
 
         if (WatchAdbHelper.hasSecureSettingsPermission(appContext)
                 && WatchAdbHelper.isWirelessAdbEnabled(appContext)) {
@@ -174,6 +177,7 @@ public final class WatchAutoDisableManager {
                 Log.w(TAG, "Failed to auto-disable Watch Wireless Debugging", e);
             }
         }
+        WatchWifiWakeService.syncServiceState(appContext);
         WatchStateSyncHelper.syncStateToPhone(appContext, false, null);
     }
 

@@ -217,4 +217,16 @@
     <string name="desc_watch_session_timeout_slider">Watch session auto-lock timeout duration slider</string>
     <string name="watch_session_auto_lock_subtitle">Turn Watch Wi-Fi debugging off automatically</string>
     <string name="watch_session_auto_lock_unavailable">Connect watch &amp; install DebugPort Wear to configure</string>
+
+    <string name="desc_restart_watch_adb">Restart watch Wireless Debugging</string>
+    <string name="desc_watch_keep_wifi_icon">Keep watch Wi-Fi awake icon</string>
+    <string name="watch_keep_wifi_title">Keep Watch Wi-Fi Awake</string>
+    <string name="watch_keep_wifi_subtitle">Prevent Wear OS from sleeping Wi-Fi</string>
+    <string name="watch_auto_recover_title">Auto-Recover on Wi-Fi Drop</string>
+    <string name="watch_auto_recover_subtitle">Cycle Wireless ADB if Watch Wi-Fi reconnects</string>
+    <string name="watch_keep_wifi_status_active">Active • Holding Watch Wi-Fi lock</string>
+    <string name="watch_keep_wifi_status_active_battery_hint">Active • Tip: Allow Unrestricted battery in DebugPort on watch</string>
+    <string name="watch_keep_wifi_status_armed">Armed • Keeps Wi-Fi awake while Watch Wireless ADB is on</string>
+    <string name="watch_keep_wifi_status_armed_battery_hint">Armed • Tip: Allow Unrestricted battery in DebugPort on watch</string>
+    <string name="watch_msg_restarting_adb">Restarting Watch Wireless Debugging…</string>
 </resources>

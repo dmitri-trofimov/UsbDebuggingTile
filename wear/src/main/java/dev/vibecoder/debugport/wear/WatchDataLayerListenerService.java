@@ -65,7 +65,34 @@ public class WatchDataLayerListenerService extends WearableListenerService {
             byte[] data = messageEvent.getData();
             String payload = data != null ? new String(data, StandardCharsets.UTF_8).trim() : "";
             applyAutoDisableConfig(payload, sourceNodeId);
+            return;
         }
+
+        if (WatchBridgeContract.PATH_SET_WIFI_KEEP_ALIVE.equals(path)) {
+            byte[] data = messageEvent.getData();
+            String payload = data != null ? new String(data, StandardCharsets.UTF_8).trim() : "";
+            applyWifiKeepAliveConfig(payload, sourceNodeId);
+            return;
+        }
+
+        if (WatchBridgeContract.PATH_RESTART_WIRELESS_ADB.equals(path)) {
+            if (!WatchAdbCycleHelper.restartWirelessAdb(this, sourceNodeId, null)) {
+                WatchStateSyncHelper.syncStateToPhone(this, false, sourceNodeId);
+            }
+        }
+    }
+
+    private void applyWifiKeepAliveConfig(String payload, String sourceNodeId) {
+        String[] parts = payload.split(",", 2);
+        boolean keepWifiAwake = parts.length > 0
+                ? ("1".equals(parts[0].trim()) || "true".equalsIgnoreCase(parts[0].trim()))
+                : WatchBridgeContract.DEFAULT_KEEP_WIFI_AWAKE;
+        boolean autoRecoverAdb = parts.length > 1
+                ? ("1".equals(parts[1].trim()) || "true".equalsIgnoreCase(parts[1].trim()))
+                : WatchWifiWakeManager.isAutoRecoverAdbEnabled(this);
+        WatchWifiWakeManager.setConfig(this, keepWifiAwake, autoRecoverAdb);
+        WatchWifiWakeService.syncServiceState(this);
+        WatchStateSyncHelper.syncStateToPhone(this, false, sourceNodeId);
     }
 
     private void applyAutoDisableConfig(String payload, String sourceNodeId) {
@@ -92,10 +119,12 @@ public class WatchDataLayerListenerService extends WearableListenerService {
         }
 
         cancelPendingVerify();
+        WatchAdbCycleHelper.cancelRestart();
         if (!targetState) {
             WatchEndpointResolver.stopActiveProbe();
             WatchEndpointResolver.clearCache();
-            WatchWifiWakeManager.release(this);
+            WatchWifiWakeManager.onExplicitDisable(this);
+            WatchWifiWakeService.syncServiceState(this);
             WatchAutoDisableManager.cancelTimeout(this);
         }
 
@@ -117,17 +146,21 @@ public class WatchDataLayerListenerService extends WearableListenerService {
         );
         final Context appContext = getApplicationContext();
         if (targetState && !immediateReverted) {
-            WatchWifiWakeManager.acquire(appContext);
+            WatchWifiWakeManager.onWirelessAdbIntendedOn(appContext);
+            WatchWifiWakeService.syncServiceState(appContext);
             WatchAutoDisableManager.updateAutoDisableState(appContext, true);
         }
         WatchStateSyncHelper.syncStateToPhone(this, immediateReverted, sourceNodeId);
 
         if (targetState && !immediateReverted) {
-            WatchEndpointResolver.probeOnce(
-                    appContext,
-                    ENDPOINT_PROBE_TIMEOUT_MS,
-                    (ip, port) -> WatchStateSyncHelper.syncStateToPhone(appContext, false, sourceNodeId)
-            );
+            if (WatchAdbHelper.isWifiConnected(appContext)
+                    || !WatchWifiWakeManager.isKeepWifiAwakeEnabled(appContext)) {
+                WatchEndpointResolver.probeOnce(
+                        appContext,
+                        ENDPOINT_PROBE_TIMEOUT_MS,
+                        (ip, port) -> WatchStateSyncHelper.syncStateToPhone(appContext, false, sourceNodeId)
+                );
+            }
             synchronized (WatchDataLayerListenerService.class) {
                 pendingVerifyRunnable = () -> {
                     boolean reverted = WatchAdbHelper.didEnableRevert(
@@ -137,7 +170,8 @@ public class WatchDataLayerListenerService extends WearableListenerService {
                     if (reverted) {
                         WatchEndpointResolver.stopActiveProbe();
                         WatchEndpointResolver.clearCache();
-                        WatchWifiWakeManager.release(appContext);
+                        WatchWifiWakeManager.onExplicitDisable(appContext);
+                        WatchWifiWakeService.syncServiceState(appContext);
                         WatchAutoDisableManager.cancelTimeout(appContext);
                         WatchStateSyncHelper.syncStateToPhone(appContext, true, sourceNodeId);
                     }

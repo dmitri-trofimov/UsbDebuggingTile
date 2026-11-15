@@ -54,6 +54,7 @@
             <include layout="@layout/card_hero_watch" />
             <include layout="@layout/card_endpoint_watch" />
             <include layout="@layout/card_status_watch" />
+            <include layout="@layout/card_wifi_keepalive_watch" />
             <include layout="@layout/card_autolock_watch" />
 
             <!-- ===================================================================== -->

@@ -12,7 +12,9 @@ public class WatchAutoDisableReceiver extends BroadcastReceiver {
     @Override
     public void onReceive(Context context, Intent intent) {
         if (context == null || intent == null) return;
-        if (WatchAutoDisableManager.ACTION_WATCH_AUTO_DISABLE.equals(intent.getAction())) {
+        String action = intent.getAction();
+        if (WatchAutoDisableManager.ACTION_WATCH_AUTO_DISABLE.equals(action)
+                || WatchAutoDisableManager.ACTION_WATCH_MANUAL_DISABLE.equals(action)) {
             WatchAutoDisableManager.executeAutoDisable(context);
         }
     }

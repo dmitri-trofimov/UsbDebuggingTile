@@ -30,21 +30,29 @@ public final class WatchStateSyncHelper {
     public static WatchState collectCurrentState(Context context, boolean enableReverted) {
         boolean permissionGranted = WatchAdbHelper.hasSecureSettingsPermission(context);
         boolean wifiConnected = WatchAdbHelper.isWifiConnected(context);
-        boolean wirelessAdbEnabled = WatchAdbHelper.isWirelessAdbEnabled(context);
+        boolean rawWirelessAdbEnabled = WatchAdbHelper.isWirelessAdbEnabled(context);
+        boolean restarting = WatchAdbCycleHelper.isRestarting();
+        boolean wirelessAdbEnabled = rawWirelessAdbEnabled || restarting;
         boolean usbAdbEnabled = WatchAdbHelper.isUsbAdbEnabled(context);
 
         if (!wirelessAdbEnabled) {
-            WatchWifiWakeManager.release(context);
-            WatchAutoDisableManager.cancelTimeout(context);
+            if (!WatchWifiWakeManager.isWaitingForWifiReconnect() || wifiConnected) {
+                WatchWifiWakeManager.onExplicitDisable(context);
+                WatchWifiWakeService.syncServiceState(context);
+                WatchAutoDisableManager.cancelTimeout(context);
+            }
+        } else if (!restarting && WatchWifiWakeManager.isKeepWifiAwakeEnabled(context)) {
+            WatchWifiWakeManager.onWirelessAdbIntendedOn(context);
+            WatchWifiWakeService.syncServiceState(context);
         }
 
-        if (!wirelessAdbEnabled || !wifiConnected) {
+        if (!wirelessAdbEnabled || !wifiConnected || restarting) {
             WatchEndpointResolver.clearCache();
         }
 
         String wifiIp = wifiConnected ? WatchAdbHelper.getWifiIpAddress(context) : "";
         int wifiPort = -1;
-        if (wirelessAdbEnabled && wifiConnected && wifiIp != null && !wifiIp.isEmpty()) {
+        if (!restarting && wirelessAdbEnabled && wifiConnected && wifiIp != null && !wifiIp.isEmpty()) {
             int cachedPort = WatchEndpointResolver.getCachedPort();
             if (cachedPort > 0 && wifiIp.equals(WatchEndpointResolver.getCachedIp())) {
                 wifiPort = cachedPort;
@@ -61,6 +69,10 @@ public final class WatchStateSyncHelper {
             }
         }
 
+        boolean keepWifiAwakeEnabled = WatchWifiWakeManager.isKeepWifiAwakeEnabled(context);
+        boolean autoRecoverAdbEnabled = WatchWifiWakeManager.isAutoRecoverAdbEnabled(context);
+        boolean ignoringBatteryOptimizations = WatchAdbHelper.isIgnoringBatteryOptimizations(context);
+
         return new WatchState(
                 permissionGranted,
                 wifiConnected,
@@ -72,7 +84,10 @@ public final class WatchStateSyncHelper {
                 System.currentTimeMillis(),
                 autoDisableEnabled,
                 autoDisableMinutes,
-                autoDisableRemainingMs
+                autoDisableRemainingMs,
+                keepWifiAwakeEnabled,
+                autoRecoverAdbEnabled,
+                ignoringBatteryOptimizations
         );
     }
 
