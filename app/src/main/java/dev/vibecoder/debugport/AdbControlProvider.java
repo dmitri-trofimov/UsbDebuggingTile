@@ -281,6 +281,9 @@ public class AdbControlProvider extends ContentProvider {
         result.putBoolean("wireless_auto_lock_enabled", wirelessAuto);
         result.putInt("wireless_timeout_minutes", WirelessAutoDisableManager.getTimeoutMinutes(context));
         result.putInt("wireless_remaining_seconds", WirelessAutoDisableManager.getRemainingSeconds(context));
+        result.putBoolean("wireless_keep_alive_enabled", WirelessKeepAliveManager.isKeepAliveEnabled(context));
+        result.putBoolean("wireless_auto_recover_enabled", WirelessKeepAliveManager.isAutoRecoverEnabled(context));
+        result.putBoolean("wireless_keep_alive_running", WirelessKeepAliveService.isRunning());
 
         String ip = WirelessEndpointResolver.getCachedIp();
         if (ip == null && wirelessOn) {

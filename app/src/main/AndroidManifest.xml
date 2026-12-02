@@ -14,6 +14,7 @@
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
 
     <queries>
         <package android:name="com.android.settings" />
@@ -104,6 +105,13 @@
         <!-- Foreground service for monitoring physical USB cable disconnect in background (direct boot aware) -->
         <service
             android:name=".UsbMonitorService"
+            android:directBootAware="true"
+            android:foregroundServiceType="connectedDevice"
+            android:exported="false" />
+
+        <!-- Foreground service that holds Wi-Fi & mDNS locks and monitors discoverability while Wireless Debugging is active -->
+        <service
+            android:name=".WirelessKeepAliveService"
             android:directBootAware="true"
             android:foregroundServiceType="connectedDevice"
             android:exported="false" />

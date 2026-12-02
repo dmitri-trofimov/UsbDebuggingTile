@@ -396,6 +396,10 @@ public class WatchBridgeClient {
         sendMessageToWatch(WatchBridgeContract.PATH_SET_WIRELESS_ADB, payload, onFailure);
     }
 
+    public void toggleWatchWirelessAdb(@Nullable Runnable onFailure) {
+        sendMessageToWatch(WatchBridgeContract.PATH_TOGGLE_WIRELESS_ADB, new byte[0], onFailure);
+    }
+
     public void setWatchAutoDisableConfig(boolean enabled, int timeoutMinutes, @Nullable Runnable onFailure) {
         String raw = (enabled ? "1" : "0") + "," + timeoutMinutes;
         byte[] payload = raw.getBytes(StandardCharsets.UTF_8);
@@ -412,25 +416,107 @@ public class WatchBridgeClient {
         sendMessageToWatch(WatchBridgeContract.PATH_RESTART_WIRELESS_ADB, new byte[0], onFailure);
     }
 
+    public void requestWatchPermissions(@Nullable Runnable onFailure) {
+        sendMessageToWatch(WatchBridgeContract.PATH_REQUEST_PERMISSIONS, new byte[0], onFailure);
+    }
+
     private void sendMessageToWatch(@NonNull String path, @NonNull byte[] payload, @Nullable Runnable onFailure) {
         String targetNode = stateStore.getWatchNodeId();
         if (targetNode == null || targetNode.isEmpty()) {
-            if (onFailure != null) {
-                mainHandler.post(onFailure);
-            }
+            resolveNodeAndSendMessage(path, payload, null, onFailure);
             return;
         }
         try {
             Wearable.getMessageClient(appContext)
                     .sendMessage(targetNode, path, payload)
                     .addOnFailureListener(e -> {
-                        Log.w(TAG, "Failed sending message " + path + " to watch", e);
+                        Log.w(TAG, "Failed sending message " + path + " to cached node " + targetNode + ", re-resolving", e);
+                        resolveNodeAndSendMessage(path, payload, targetNode, onFailure);
+                    });
+        } catch (Exception e) {
+            Log.w(TAG, "sendMessage threw exception for " + path, e);
+            if (onFailure != null) {
+                mainHandler.post(onFailure);
+            }
+        }
+    }
+
+    private void resolveNodeAndSendMessage(
+            @NonNull String path,
+            @NonNull byte[] payload,
+            @Nullable String failedNodeId,
+            @Nullable Runnable onFailure
+    ) {
+        try {
+            Wearable.getCapabilityClient(appContext)
+                    .getCapability(WatchBridgeContract.CAPABILITY_WATCH, CapabilityClient.FILTER_REACHABLE)
+                    .addOnSuccessListener(info -> {
+                        Node bestNode = pickBestNode(info != null ? info.getNodes() : null);
+                        if (bestNode != null && !bestNode.getId().equals(failedNodeId)) {
+                            stateStore.onLiveCapabilityFound(bestNode.getId(), bestNode.getDisplayName());
+                            sendDirectOrFail(bestNode.getId(), path, payload, onFailure);
+                            return;
+                        }
+                        resolveConnectedNodeFallbackAndSend(path, payload, failedNodeId, onFailure);
+                    })
+                    .addOnFailureListener(e ->
+                            resolveConnectedNodeFallbackAndSend(path, payload, failedNodeId, onFailure));
+        } catch (Exception e) {
+            if (onFailure != null) {
+                mainHandler.post(onFailure);
+            }
+        }
+    }
+
+    private void resolveConnectedNodeFallbackAndSend(
+            @NonNull String path,
+            @NonNull byte[] payload,
+            @Nullable String failedNodeId,
+            @Nullable Runnable onFailure
+    ) {
+        try {
+            Wearable.getNodeClient(appContext).getConnectedNodes()
+                    .addOnSuccessListener(nodes -> {
+                        if (nodes != null) {
+                            for (Node node : nodes) {
+                                if (node != null && !node.getId().equals(failedNodeId)) {
+                                    sendDirectOrFail(node.getId(), path, payload, onFailure);
+                                    return;
+                                }
+                            }
+                        }
+                        if (onFailure != null) {
+                            mainHandler.post(onFailure);
+                        }
+                    })
+                    .addOnFailureListener(e -> {
                         if (onFailure != null) {
                             mainHandler.post(onFailure);
                         }
                     });
         } catch (Exception e) {
-            Log.w(TAG, "sendMessage threw exception for " + path, e);
+            if (onFailure != null) {
+                mainHandler.post(onFailure);
+            }
+        }
+    }
+
+    private void sendDirectOrFail(
+            @NonNull String nodeId,
+            @NonNull String path,
+            @NonNull byte[] payload,
+            @Nullable Runnable onFailure
+    ) {
+        try {
+            Wearable.getMessageClient(appContext)
+                    .sendMessage(nodeId, path, payload)
+                    .addOnFailureListener(e -> {
+                        Log.w(TAG, "Failed sending message " + path + " to watch node " + nodeId, e);
+                        if (onFailure != null) {
+                            mainHandler.post(onFailure);
+                        }
+                    });
+        } catch (Exception e) {
             if (onFailure != null) {
                 mainHandler.post(onFailure);
             }
@@ -466,6 +552,13 @@ public class WatchBridgeClient {
                         if (stateStore.onRefreshConnectedNodesResult(refreshSeq, hasNode, firstName)) {
                             cancelHydrationTimeout();
                             notifyListener();
+                        }
+                        if (hasNode) {
+                            for (Node node : nodes) {
+                                if (node != null) {
+                                    requestStatusFromNode(node.getId());
+                                }
+                            }
                         }
                     })
                     .addOnFailureListener(e -> {
@@ -508,6 +601,13 @@ public class WatchBridgeClient {
                         String firstName = hasNode ? nodes.get(0).getDisplayName() : null;
                         if (stateStore.onLiveConnectedNodesResult(hasNode, firstName)) {
                             notifyListener();
+                        }
+                        if (hasNode) {
+                            for (Node node : nodes) {
+                                if (node != null) {
+                                    requestStatusFromNode(node.getId());
+                                }
+                            }
                         }
                     })
                     .addOnFailureListener(e -> {

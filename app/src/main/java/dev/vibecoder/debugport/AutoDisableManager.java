@@ -241,11 +241,9 @@ public class AutoDisableManager {
             cancelNotification(context);
         }
 
-        // Sync foreground monitor service state
-        UsbMonitorService.syncServiceState(context);
-
         if (!enabled || !isAdbOn) {
             cancelTimeout(context);
+            UsbMonitorService.syncServiceState(context);
             return;
         }
 
@@ -254,24 +252,28 @@ public class AutoDisableManager {
             cancelTimeout(context);
         } else {
             // Cable is DISCONNECTED and ADB is active
-            int remainingSec = getRemainingSeconds(context);
-            if (remainingSec == 0) {
+            long remainingMillis = getRemainingMillis(context);
+            if (remainingMillis == 0L) {
                 // Countdown already reached 0! Disable ADB immediately
                 executeAutoDisable(context);
-            } else if (remainingSec < 0) {
+                return;
+            } else if (remainingMillis < 0L) {
                 // No countdown currently running, start a fresh one!
                 int timeoutMinutes = getTimeoutMinutes(context);
                 long delayMillis = timeoutMinutes * 60L * 1000L;
                 scheduleTimeout(context, delayMillis);
             } else if (!hasPendingAlarm(context)) {
                 // Alarm was cleared externally (e.g., reboot before BOOT_COMPLETED); re-arm remaining time
-                Log.i(TAG, "Re-arming missing AlarmManager timer for remaining " + remainingSec + "s");
-                scheduleTimeout(context, remainingSec * 1000L);
+                Log.i(TAG, "Re-arming missing AlarmManager timer for remaining " + AutoLockUtils.millisToCeilSeconds(remainingMillis) + "s");
+                scheduleTimeout(context, remainingMillis);
             } else {
                 // Countdown is ALREADY running (e.g. 58s remaining), preserve existing timer
-                Log.d(TAG, "Countdown already active (" + remainingSec + "s remaining). Preserving timer.");
+                Log.d(TAG, "Countdown already active (" + AutoLockUtils.millisToCeilSeconds(remainingMillis) + "s remaining). Preserving timer.");
             }
         }
+
+        // Sync foreground monitor service state and refresh notification AFTER timeout state is updated
+        UsbMonitorService.syncServiceState(context);
     }
 
     public static synchronized void scheduleTimeout(Context context, long delayMillis) {
@@ -358,19 +360,26 @@ public class AutoDisableManager {
 
         Log.d(TAG, "executeAutoDisable: enabled=" + enabled + ", connected=" + isConnected + ", adb=" + isAdbOn);
 
-        if (!enabled) return;
+        if (!enabled) {
+            cancelTimeout(context);
+            UsbMonitorService.syncServiceState(context);
+            return;
+        }
         if (isConnected) {
             cancelTimeout(context);
+            UsbMonitorService.syncServiceState(context);
             return;
         }
         if (!isAdbOn) {
             cancelTimeout(context);
+            UsbMonitorService.syncServiceState(context);
             return;
         }
 
         if (!AdbSettingsHelper.hasSecureSettingsPermission(context)) {
             Log.e(TAG, "Cannot auto-disable ADB: WRITE_SECURE_SETTINGS permission missing!");
             cancelTimeout(context);
+            UsbMonitorService.syncServiceState(context);
             showPermissionMissingNotification(
                     context,
                     "Permission Needed to Turn Off",
@@ -391,6 +400,7 @@ public class AutoDisableManager {
         } catch (SecurityException e) {
             Log.e(TAG, "SecurityException while disabling ADB automatically", e);
             cancelTimeout(context);
+            UsbMonitorService.syncServiceState(context);
             showPermissionMissingNotification(
                     context,
                     "Permission Needed to Turn Off",
@@ -400,34 +410,44 @@ public class AutoDisableManager {
     }
 
     /**
-     * Returns remaining seconds until auto-disable:
+     * Returns remaining milliseconds until auto-disable:
      *  > 0 : active countdown
      *  == 0: countdown has expired
      *  < 0 : no countdown currently scheduled
      */
-    public static synchronized int getRemainingSeconds(Context context) {
-        if (context == null) return -1;
+    public static synchronized long getRemainingMillis(Context context) {
+        if (context == null) return -1L;
         Context safeContext = getSafeContext(context);
-        if (safeContext == null) return -1;
+        if (safeContext == null) return -1L;
         SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         long triggerElapsed = prefs.getLong(KEY_TRIGGER_REALTIME, 0);
-        if (triggerElapsed <= 0) return -1;
+        if (triggerElapsed <= 0) return -1L;
 
         int storedBootCount = prefs.getInt(KEY_BOOT_COUNT, -1);
         int currentBootCount = getCurrentBootCount(context);
         if (storedBootCount != -1 && currentBootCount != -1 && storedBootCount != currentBootCount) {
             // SystemClock was reset across reboot
             prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
-            return -1;
+            return -1L;
         }
 
         long maxValidMillis = getTimeoutMinutes(context) * 60L * 1000L + 5_000L;
-        int remaining = AutoLockUtils.calculateRemainingSeconds(triggerElapsed, maxValidMillis);
-        if (remaining < 0) {
+        long remaining = AutoLockUtils.calculateRemainingMillis(triggerElapsed, maxValidMillis);
+        if (remaining < 0L) {
             prefs.edit().remove(KEY_TRIGGER_REALTIME).remove(KEY_BOOT_COUNT).apply();
-            return -1;
+            return -1L;
         }
         return remaining;
+    }
+
+    /**
+     * Returns remaining seconds until auto-disable:
+     *  > 0 : active countdown
+     *  == 0: countdown has expired
+     *  < 0 : no countdown currently scheduled
+     */
+    public static synchronized int getRemainingSeconds(Context context) {
+        return AutoLockUtils.millisToCeilSeconds(getRemainingMillis(context));
     }
 
     public static void cancelNotification(Context context) {

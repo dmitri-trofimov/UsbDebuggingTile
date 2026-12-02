@@ -29,24 +29,33 @@ public final class WatchStateSyncHelper {
 
     public static WatchState collectCurrentState(Context context, boolean enableReverted) {
         boolean permissionGranted = WatchAdbHelper.hasSecureSettingsPermission(context);
+        if (permissionGranted) {
+            WatchAdbHelper.ensureAdbAuthTimeoutDisabled(context);
+        }
         boolean wifiConnected = WatchAdbHelper.isWifiConnected(context);
         boolean rawWirelessAdbEnabled = WatchAdbHelper.isWirelessAdbEnabled(context);
         boolean restarting = WatchAdbCycleHelper.isRestarting();
-        boolean wirelessAdbEnabled = rawWirelessAdbEnabled || restarting;
+        boolean pendingWifiEnable = WatchWifiWakeManager.isPendingWifiEnable();
+        boolean wirelessAdbEnabled = rawWirelessAdbEnabled || restarting || pendingWifiEnable;
         boolean usbAdbEnabled = WatchAdbHelper.isUsbAdbEnabled(context);
 
         if (!wirelessAdbEnabled) {
-            if (!WatchWifiWakeManager.isWaitingForWifiReconnect() || wifiConnected) {
+            if (!wifiConnected
+                    && WatchWifiWakeManager.isSessionActive(context)
+                    && WatchWifiWakeManager.isKeepWifiAwakeEnabled(context)
+                    && WatchWifiWakeManager.isAutoRecoverAdbEnabled(context)) {
+                WatchWifiWakeManager.onExternalDisableWhileWifiDown(context);
+            } else if (!WatchWifiWakeManager.isWaitingForWifiReconnect() || wifiConnected) {
                 WatchWifiWakeManager.onExplicitDisable(context);
                 WatchWifiWakeService.syncServiceState(context);
                 WatchAutoDisableManager.cancelTimeout(context);
             }
-        } else if (!restarting && WatchWifiWakeManager.isKeepWifiAwakeEnabled(context)) {
+        } else if (!restarting && !pendingWifiEnable && WatchWifiWakeManager.isKeepWifiAwakeEnabled(context)) {
             WatchWifiWakeManager.onWirelessAdbIntendedOn(context);
             WatchWifiWakeService.syncServiceState(context);
         }
 
-        if (!wirelessAdbEnabled || !wifiConnected || restarting) {
+        if (!wirelessAdbEnabled || !wifiConnected || restarting || pendingWifiEnable) {
             WatchEndpointResolver.clearCache();
         }
 
@@ -72,6 +81,8 @@ public final class WatchStateSyncHelper {
         boolean keepWifiAwakeEnabled = WatchWifiWakeManager.isKeepWifiAwakeEnabled(context);
         boolean autoRecoverAdbEnabled = WatchWifiWakeManager.isAutoRecoverAdbEnabled(context);
         boolean ignoringBatteryOptimizations = WatchAdbHelper.isIgnoringBatteryOptimizations(context);
+        boolean notificationPermissionGranted = WatchAdbHelper.hasNotificationPermission(context);
+        boolean wakeServiceBlocked = WatchWifiWakeService.isFgsStartBlocked();
 
         return new WatchState(
                 permissionGranted,
@@ -87,7 +98,9 @@ public final class WatchStateSyncHelper {
                 autoDisableRemainingMs,
                 keepWifiAwakeEnabled,
                 autoRecoverAdbEnabled,
-                ignoringBatteryOptimizations
+                ignoringBatteryOptimizations,
+                notificationPermissionGranted,
+                wakeServiceBlocked
         );
     }
 

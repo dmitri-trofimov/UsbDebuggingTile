@@ -39,6 +39,7 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.core.widget.NestedScrollView;
+import androidx.lifecycle.Lifecycle;
 
 import com.android.billingclient.api.ProductDetails;
 import com.android.billingclient.api.Purchase;
@@ -268,8 +269,11 @@ public class MainActivity extends AppCompatActivity {
             pendingScrollToWatch = savedInstanceState.getBoolean(STATE_PENDING_SCROLL_WATCH, false);
         }
 
-        // Endpoint mDNS Resolver (foreground-only)
+        // Endpoint mDNS Resolver (foreground UI display)
         endpointResolver = new WirelessEndpointResolver(this, (ipAddress, port) -> {
+            if (port > 0) {
+                WirelessKeepAliveManager.onEndpointResolved();
+            }
             if (wirelessController != null) {
                 wirelessController.setEndpoint(ipAddress, port);
             }
@@ -289,14 +293,26 @@ public class MainActivity extends AppCompatActivity {
         wirelessAdbObserver = new ContentObserver(mainHandler) {
             @Override
             public void onChange(boolean selfChange, Uri uri) {
+                if (WirelessAdbCycleHelper.isRestarting()) {
+                    return;
+                }
                 boolean on = AdbSettingsHelper.isWirelessAdbEnabled(MainActivity.this);
-                if (!on) {
+                if (on) {
+                    WirelessKeepAliveManager.onWirelessAdbIntendedOn(MainActivity.this);
+                } else {
                     WirelessEndpointResolver.clearCache();
                     if (wirelessController != null) {
                         wirelessController.setEndpoint(null, -1);
                     }
+                    if (!AdbSettingsHelper.isWifiConnected(MainActivity.this)) {
+                        WirelessKeepAliveManager.onExternalDisableWhileWifiDown(MainActivity.this);
+                    }
+                    if (!WirelessKeepAliveManager.isWaitingForWifiReconnect()) {
+                        WirelessKeepAliveManager.onExplicitDisable(MainActivity.this);
+                    }
                 }
                 WirelessAutoDisableManager.updateAutoDisableState(MainActivity.this, false);
+                WirelessKeepAliveService.syncServiceState(MainActivity.this);
                 syncEndpointDiscovery();
                 updateUi();
             }
@@ -388,6 +404,15 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onWatchSetupGuideRequested() {
                 showWatchSetupDialog();
+            }
+
+            @Override
+            public void onWatchFixPermissionsRequested() {
+                if (watchBridgeClient != null) {
+                    showSnackbar(getString(R.string.watch_msg_perm_prompt_sent));
+                    watchBridgeClient.requestWatchPermissions(() ->
+                            showSnackbar(getString(R.string.watch_msg_send_failed)));
+                }
             }
 
             @Override
@@ -617,6 +642,7 @@ public class MainActivity extends AppCompatActivity {
         registerUsbReceiver();
 
         registerWifiCallback();
+        WirelessKeepAliveService.syncServiceState(this);
         syncEndpointDiscovery();
 
         if (watchBridgeClient != null) {
@@ -836,21 +862,30 @@ public class MainActivity extends AppCompatActivity {
 
         boolean targetState = !isWirelessOn;
         WirelessAutoDisableManager.cancelEnableVerification();
+        WirelessAdbCycleHelper.cancelRestart();
 
         try {
             AdbSettingsHelper.setWirelessAdbEnabled(this, targetState);
-            if (!targetState) {
+            if (targetState) {
+                WirelessKeepAliveManager.onWirelessAdbIntendedOn(this);
+            } else {
                 WirelessEndpointResolver.clearCache();
+                WirelessKeepAliveManager.onExplicitDisable(this);
                 if (wirelessController != null) {
                     wirelessController.setEndpoint(null, -1);
                 }
             }
             WirelessAutoDisableManager.updateAutoDisableState(this, targetState);
+            WirelessKeepAliveService.syncServiceState(this);
             syncEndpointDiscovery();
             showSnackbar(targetState ? "Wireless Debugging Enabled" : "Wireless Debugging Disabled");
         } catch (SecurityException e) {
             showPermissionBottomSheet();
             return;
+        }
+
+        if (targetState && WirelessKeepAliveManager.isKeepAliveEnabled(this)) {
+            requestNotificationPermissionIfNeeded();
         }
 
         updateUi();
@@ -861,6 +896,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     public void onWirelessEnableRevertedByOs() {
+        WirelessAdbCycleHelper.cancelRestart();
+        WirelessKeepAliveManager.onExplicitDisable(this);
+        WirelessKeepAliveService.syncServiceState(this);
         WirelessEndpointResolver.clearCache();
         if (wirelessController != null) {
             wirelessController.setEndpoint(null, -1);
@@ -1040,6 +1078,9 @@ public class MainActivity extends AppCompatActivity {
         }
         if (statusController != null) {
             statusController.updateUi(hasPermission, blockerState, notificationWarningNeeded, allSystemsReady);
+        }
+        if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) {
+            scheduleNextCountdownTickIfNeeded();
         }
     }
 

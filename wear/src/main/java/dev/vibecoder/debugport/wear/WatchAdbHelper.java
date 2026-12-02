@@ -11,6 +11,7 @@ import android.net.LinkAddress;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.RouteInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -33,6 +34,8 @@ import dev.vibecoder.debugport.shared.WatchState;
 public final class WatchAdbHelper {
 
     public static final String SETTING_ADB_WIFI_ENABLED = "adb_wifi_enabled";
+    public static final String SETTING_ADB_ALLOWED_CONNECTION_TIME = "adb_allowed_connection_time";
+    private static final long DEFAULT_ADB_AUTH_TIMEOUT_MS = 604_800_000L;
 
     private WatchAdbHelper() {
     }
@@ -41,6 +44,29 @@ public final class WatchAdbHelper {
         if (context == null) return false;
         return context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
                 == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /**
+     * Disables Android's 7-day automatic ADB pairing/key revocation ("Disable adb authorization
+     * timeout") on Wear OS so paired workstations do not fail with CERTIFICATE_UNKNOWN a week later.
+     */
+    public static void ensureAdbAuthTimeoutDisabled(Context context) {
+        if (context == null || !hasSecureSettingsPermission(context)) return;
+        try {
+            long current = Settings.Global.getLong(
+                    context.getContentResolver(),
+                    SETTING_ADB_ALLOWED_CONNECTION_TIME,
+                    DEFAULT_ADB_AUTH_TIMEOUT_MS
+            );
+            if (current != 0L) {
+                Settings.Global.putLong(
+                        context.getContentResolver(),
+                        SETTING_ADB_ALLOWED_CONNECTION_TIME,
+                        0L
+                );
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public static boolean isWirelessAdbEnabled(Context context) {
@@ -54,6 +80,9 @@ public final class WatchAdbHelper {
 
     public static void setWirelessAdbEnabled(Context context, boolean enabled) throws SecurityException {
         if (context == null) return;
+        if (enabled) {
+            ensureAdbAuthTimeoutDisabled(context);
+        }
         Settings.Global.putInt(
                 context.getContentResolver(),
                 SETTING_ADB_WIFI_ENABLED,
@@ -72,6 +101,9 @@ public final class WatchAdbHelper {
 
     public static void setUsbAdbEnabled(Context context, boolean enabled) throws SecurityException {
         if (context == null) return;
+        if (enabled) {
+            ensureAdbAuthTimeoutDisabled(context);
+        }
         Settings.Global.putInt(
                 context.getContentResolver(),
                 Settings.Global.ADB_ENABLED,
@@ -182,6 +214,66 @@ public final class WatchAdbHelper {
         }
     }
 
+    public static Network getActiveWifiNetwork(Context context) {
+        ConnectivityManager cm = getConnectivityManager(context);
+        return cm != null ? findActiveWifiNetwork(cm) : null;
+    }
+
+    public static InetAddress getWifiGatewayIpv4(Context context) {
+        ConnectivityManager cm = getConnectivityManager(context);
+        if (cm == null) return null;
+        Network wifiNetwork = findActiveWifiNetwork(cm);
+        if (wifiNetwork == null) return null;
+
+        try {
+            LinkProperties lp = cm.getLinkProperties(wifiNetwork);
+            if (lp != null) {
+                InetAddress nonDefaultCandidate = null;
+                for (RouteInfo route : lp.getRoutes()) {
+                    if (route == null) continue;
+                    InetAddress gw = route.getGateway();
+                    if (gw instanceof Inet4Address && !gw.isLoopbackAddress() && !gw.isAnyLocalAddress()) {
+                        if (route.isDefaultRoute()) {
+                            return gw;
+                        }
+                        if (nonDefaultCandidate == null) {
+                            nonDefaultCandidate = gw;
+                        }
+                    }
+                }
+                if (nonDefaultCandidate != null) {
+                    return nonDefaultCandidate;
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        String fallbackHost = deriveFallbackGatewayIpv4(getWifiIpv4Address(context));
+        if (fallbackHost != null) {
+            try {
+                return InetAddress.getByName(fallbackHost);
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
+    }
+
+    static String deriveFallbackGatewayIpv4(String ownIpv4) {
+        if (ownIpv4 == null) return null;
+        String trimmed = ownIpv4.trim();
+        int lastDot = trimmed.lastIndexOf('.');
+        if (lastDot <= 0 || lastDot >= trimmed.length() - 1) return null;
+        String prefix = trimmed.substring(0, lastDot + 1);
+        String hostOctet = trimmed.substring(lastDot + 1);
+        try {
+            int host = Integer.parseInt(hostOctet);
+            if (host < 1 || host > 254) return null;
+            return prefix + (host == 1 ? "254" : "1");
+        } catch (NumberFormatException e) {
+            return null;
+        }
+    }
+
     private static Network findActiveWifiNetwork(ConnectivityManager cm) {
         try {
             Network[] networks = cm.getAllNetworks();
@@ -216,6 +308,26 @@ public final class WatchAdbHelper {
         } catch (Exception ignored) {
             return false;
         }
+    }
+
+    public static boolean hasNotificationPermission(Context context) {
+        if (context == null) return false;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            return true;
+        }
+        return context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)
+                == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static void openAppNotificationSettings(Context context) {
+        if (context == null) return;
+        Intent notifIntent = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+        notifIntent.putExtra(Settings.EXTRA_APP_PACKAGE, context.getPackageName());
+        if (tryStartActivity(context, notifIntent)) {
+            return;
+        }
+        Uri packageUri = Uri.parse("package:" + context.getPackageName());
+        tryStartActivity(context, new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, packageUri));
     }
 
     @SuppressLint("BatteryLife")

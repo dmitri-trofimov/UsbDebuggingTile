@@ -57,6 +57,22 @@
     <string name="time_limit_label">Time Limit</string>
     <string name="default_wireless_timeout_text">30 min</string>
 
+    <!-- Phone Wireless Keep Discoverable -->
+    <string name="desc_wireless_keep_alive_icon">Keep discoverable icon</string>
+    <string name="wireless_keep_alive_title">Keep Discoverable</string>
+    <string name="wireless_keep_alive_subtitle">Keep Wi-Fi &amp; mDNS awake while debugging</string>
+    <string name="wireless_auto_recover_title">Auto-Recover Wireless ADB</string>
+    <string name="wireless_auto_recover_subtitle">Cycle Wireless ADB on Wi-Fi drop, IP change, or stale mDNS</string>
+    <string name="wireless_keep_alive_status_active">Active • Holding Wi-Fi &amp; mDNS locks</string>
+    <string name="wireless_keep_alive_status_active_battery_hint">Active • Tip: Set DebugPort battery to Unrestricted</string>
+    <string name="wireless_keep_alive_status_blocked">Background keep-alive blocked • Open DebugPort to resume</string>
+    <string name="wireless_keep_alive_status_armed">Armed • Activates when Wireless Debugging turns on</string>
+    <string name="wireless_keep_alive_status_armed_battery_hint">Armed • Tip: Set DebugPort battery to Unrestricted</string>
+    <string name="wireless_notif_keep_alive_channel_name">Wireless Debugging Active</string>
+    <string name="wireless_notif_keep_alive_channel_desc">Keeps Wi-Fi and mDNS discoverability awake while Wireless Debugging is enabled</string>
+    <string name="wireless_notif_keep_alive_title">Wireless Debugging Active</string>
+    <string name="wireless_notif_action_turn_off">Turn Off</string>
+
     <!-- Status Section -->
     <string name="status_title_ready">Device Status</string>
     <string name="status_title_actions">Device Status &amp; Actions</string>
@@ -209,6 +225,7 @@
     <string name="desc_copy_watch_adb_connect">Copy watch ADB connect command</string>
     <string name="desc_share_watch_adb_connect">Share watch ADB connect command</string>
     <string name="watch_endpoint_waiting_ip">Waiting for Watch Wi-Fi IP…</string>
+    <string name="watch_endpoint_waking_wifi">Waking Watch Wi-Fi…</string>
     <string name="watch_endpoint_check_wifi">Keep Watch connected to Wi-Fi</string>
     <string name="watch_endpoint_resolving_port">%1$s:&lt;port&gt;</string>
     <string name="watch_endpoint_discovering_port">Discovering watch TLS port…</string>
@@ -221,12 +238,22 @@
     <string name="desc_restart_watch_adb">Restart watch Wireless Debugging</string>
     <string name="desc_watch_keep_wifi_icon">Keep watch Wi-Fi awake icon</string>
     <string name="watch_keep_wifi_title">Keep Watch Wi-Fi Awake</string>
-    <string name="watch_keep_wifi_subtitle">Prevent Wear OS from sleeping Wi-Fi</string>
+    <string name="watch_keep_wifi_subtitle">Keep Watch Wi-Fi &amp; mDNS awake</string>
     <string name="watch_auto_recover_title">Auto-Recover on Wi-Fi Drop</string>
     <string name="watch_auto_recover_subtitle">Cycle Wireless ADB if Watch Wi-Fi reconnects</string>
-    <string name="watch_keep_wifi_status_active">Active • Holding Watch Wi-Fi lock</string>
+    <string name="watch_keep_wifi_status_active">Active • Holding Watch Wi-Fi &amp; mDNS locks</string>
     <string name="watch_keep_wifi_status_active_battery_hint">Active • Tip: Allow Unrestricted battery in DebugPort on watch</string>
-    <string name="watch_keep_wifi_status_armed">Armed • Keeps Wi-Fi awake while Watch Wireless ADB is on</string>
+    <string name="watch_keep_wifi_status_armed">Armed • Keeps Wi-Fi &amp; mDNS awake while Watch Wireless ADB is on</string>
     <string name="watch_keep_wifi_status_armed_battery_hint">Armed • Tip: Allow Unrestricted battery in DebugPort on watch</string>
     <string name="watch_msg_restarting_adb">Restarting Watch Wireless Debugging…</string>
+    <string name="watch_perm_alert_adb_title">Watch ADB permission required</string>
+    <string name="watch_perm_alert_adb_sub">Grant WRITE_SECURE_SETTINGS on watch via ADB</string>
+    <string name="watch_perm_alert_battery_title">Watch background battery is Restricted</string>
+    <string name="watch_perm_alert_battery_blocked_title">Watch wake service blocked in background</string>
+    <string name="watch_perm_alert_battery_sub">Allow Unrestricted battery on watch so the QS tile keeps Wi-Fi &amp; ADB alive</string>
+    <string name="watch_perm_alert_notif_title">Watch notifications disabled</string>
+    <string name="watch_perm_alert_notif_sub">Allow notifications on watch for keep-alive status &amp; quick turn-off</string>
+    <string name="watch_perm_alert_action_fix">Fix</string>
+    <string name="watch_perm_alert_action_guide">Guide</string>
+    <string name="watch_msg_perm_prompt_sent">Permission prompt sent to watch — check your watch screen</string>
 </resources>

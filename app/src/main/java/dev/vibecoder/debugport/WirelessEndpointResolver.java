@@ -6,12 +6,13 @@ import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.net.InetAddress;
 import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashSet;
-import java.util.Queue;
 import java.util.Set;
 
 /**
@@ -22,6 +23,19 @@ public class WirelessEndpointResolver {
 
     private static final String TAG = "WirelessEndpointResolver";
     private static final String SERVICE_TYPE = "_adb-tls-connect._tcp";
+    private static final long RESOLVE_WATCHDOG_MS = 1500L;
+    private static volatile Handler probeHandler;
+
+    private static Handler getProbeHandler() {
+        if (probeHandler == null) {
+            synchronized (WirelessEndpointResolver.class) {
+                if (probeHandler == null) {
+                    probeHandler = new Handler(Looper.getMainLooper());
+                }
+            }
+        }
+        return probeHandler;
+    }
 
     public interface EndpointListener {
         void onEndpointUpdated(String ipAddress, int port);
@@ -41,22 +55,35 @@ public class WirelessEndpointResolver {
     private int currentResolveSeq = 0;
     private int discoveryRetryCount = 0;
     private String activeServiceName = null;
-    private final Queue<NsdServiceInfo> pendingResolves = new ArrayDeque<>();
+    private final Deque<NsdServiceInfo> pendingResolves = new ArrayDeque<>();
     private final Set<String> retriedServiceNames = new HashSet<>();
 
     private static volatile String lastResolvedIp = null;
     private static volatile int lastResolvedPort = -1;
+    private static volatile long lastResolvedAtElapsedMs = 0L;
+    private static volatile boolean foregroundDiscovering = false;
+    private static volatile String lastOwnServicePrefix = null;
+    private static int activeProbeToken = 0;
+    private static WirelessEndpointResolver activeProbe = null;
+    private static Runnable activeProbeTimeoutRunnable = null;
+    private final boolean isBackgroundProbe;
 
     public WirelessEndpointResolver(Context context, EndpointListener listener) {
+        this(context, listener, false);
+    }
+
+    private WirelessEndpointResolver(Context context, EndpointListener listener, boolean isBackgroundProbe) {
         this.appContext = context != null ? context.getApplicationContext() : null;
         this.nsdManager = appContext != null ? (NsdManager) appContext.getSystemService(Context.NSD_SERVICE) : null;
         this.wifiManager = appContext != null ? (WifiManager) appContext.getSystemService(Context.WIFI_SERVICE) : null;
         this.listener = listener;
+        this.isBackgroundProbe = isBackgroundProbe;
     }
 
     public static void clearCache() {
         lastResolvedIp = null;
         lastResolvedPort = -1;
+        lastResolvedAtElapsedMs = 0L;
     }
 
     public static String getCachedIp() {
@@ -65,6 +92,112 @@ public class WirelessEndpointResolver {
 
     public static int getCachedPort() {
         return lastResolvedPort;
+    }
+
+    public static long getLastResolvedAtElapsedMs() {
+        return lastResolvedAtElapsedMs;
+    }
+
+    public static boolean isForegroundDiscovering() {
+        return foregroundDiscovering;
+    }
+
+    static String extractAdbInstancePrefix(String serviceName) {
+        if (serviceName == null) return null;
+        String trimmed = serviceName.trim();
+        if (trimmed.isEmpty()) return null;
+        if (trimmed.startsWith("adb-")) {
+            int lastDash = trimmed.lastIndexOf('-');
+            if (lastDash > 4) {
+                return trimmed.substring(0, lastDash + 1);
+            }
+        }
+        return trimmed;
+    }
+
+    static boolean matchesOwnServicePrefix(String serviceName, String ownPrefix) {
+        return ownPrefix != null
+                && !ownPrefix.isEmpty()
+                && serviceName != null
+                && serviceName.trim().startsWith(ownPrefix);
+    }
+
+    /**
+     * Runs a bounded one-shot mDNS probe in the background for keep-alive liveness checks,
+     * stopping as soon as a valid port resolves or {@code timeoutMs} elapses.
+     */
+    public static void probeOnce(
+            Context context,
+            long timeoutMs,
+            EndpointListener callback,
+            Runnable onTimeout
+    ) {
+        if (context == null) return;
+        Context appCtx = context.getApplicationContext() != null ? context.getApplicationContext() : context;
+        Handler handler = getProbeHandler();
+        handler.post(() -> {
+            stopActiveProbeImmediate();
+            if (!AdbSettingsHelper.isWirelessAdbEnabled(appCtx)) {
+                clearCache();
+                return;
+            }
+            final int probeToken = ++activeProbeToken;
+            final boolean[] finished = {false};
+            final WirelessEndpointResolver[] holder = new WirelessEndpointResolver[1];
+            final Runnable timeoutRunnable = () -> {
+                if (finished[0] || probeToken != activeProbeToken) return;
+                finished[0] = true;
+                if (activeProbe == holder[0]) {
+                    activeProbe = null;
+                    activeProbeTimeoutRunnable = null;
+                }
+                if (holder[0] != null) {
+                    holder[0].stop();
+                }
+                if (onTimeout != null) {
+                    onTimeout.run();
+                }
+            };
+            holder[0] = new WirelessEndpointResolver(appCtx, (ip, port) -> {
+                if (finished[0] || probeToken != activeProbeToken) return;
+                if (port > 0) {
+                    finished[0] = true;
+                    handler.removeCallbacks(timeoutRunnable);
+                    if (activeProbe == holder[0]) {
+                        activeProbe = null;
+                        activeProbeTimeoutRunnable = null;
+                    }
+                    holder[0].stop();
+                    if (callback != null) {
+                        callback.onEndpointUpdated(ip, port);
+                    }
+                }
+            }, true);
+            activeProbe = holder[0];
+            activeProbeTimeoutRunnable = timeoutRunnable;
+            handler.postDelayed(timeoutRunnable, Math.max(1000L, timeoutMs));
+            holder[0].start();
+        });
+    }
+
+    public static void stopActiveProbe() {
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            stopActiveProbeImmediate();
+        } else {
+            getProbeHandler().post(WirelessEndpointResolver::stopActiveProbeImmediate);
+        }
+    }
+
+    private static void stopActiveProbeImmediate() {
+        activeProbeToken++;
+        if (activeProbeTimeoutRunnable != null) {
+            getProbeHandler().removeCallbacks(activeProbeTimeoutRunnable);
+            activeProbeTimeoutRunnable = null;
+        }
+        if (activeProbe != null) {
+            activeProbe.stop();
+            activeProbe = null;
+        }
     }
 
     public void start() {
@@ -87,20 +220,23 @@ public class WirelessEndpointResolver {
         final int currentSession = ++sessionId;
         discoveryRetryCount = 0;
 
-        // Report current Wi-Fi IP immediately (plus cached port if still valid for same IP)
+        // Report current Wi-Fi IP immediately for foreground UI (plus cached port if still valid for same IP)
         String currentIp = AdbSettingsHelper.getWifiIpAddress(appContext);
         if (currentIp != null) {
             if (!currentIp.equals(lastResolvedIp)) {
                 lastResolvedPort = -1;
                 lastResolvedIp = currentIp;
             }
-            notifyEndpoint(currentIp, lastResolvedPort);
+            if (!isBackgroundProbe) {
+                notifyEndpoint(currentIp, lastResolvedPort);
+            }
         }
 
         try {
             if (wifiManager != null) {
                 if (multicastLock == null) {
-                    multicastLock = wifiManager.createMulticastLock("DebugPortAdbMdnsLock");
+                    String lockTag = isBackgroundProbe ? "DebugPortAdbProbeMdnsLock" : "DebugPortAdbMdnsLock";
+                    multicastLock = wifiManager.createMulticastLock(lockTag);
                     multicastLock.setReferenceCounted(false);
                 }
                 if (!multicastLock.isHeld()) {
@@ -123,6 +259,7 @@ public class WirelessEndpointResolver {
                 mainHandler.post(() -> {
                     if (currentSession != sessionId) return;
                     isDiscovering = false;
+                    if (!isBackgroundProbe) foregroundDiscovering = false;
                     releaseMulticastLock();
                     if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE && discoveryRetryCount < 3) {
                         discoveryRetryCount++;
@@ -141,6 +278,7 @@ public class WirelessEndpointResolver {
                 mainHandler.post(() -> {
                     if (currentSession != sessionId) return;
                     isDiscovering = false;
+                    if (!isBackgroundProbe) foregroundDiscovering = false;
                     releaseMulticastLock();
                 });
             }
@@ -150,6 +288,7 @@ public class WirelessEndpointResolver {
                 mainHandler.post(() -> {
                     if (currentSession == sessionId) {
                         isDiscovering = true;
+                        if (!isBackgroundProbe) foregroundDiscovering = true;
                         discoveryRetryCount = 0;
                     } else {
                         try {
@@ -165,6 +304,7 @@ public class WirelessEndpointResolver {
                 mainHandler.post(() -> {
                     if (currentSession != sessionId) return;
                     isDiscovering = false;
+                    if (!isBackgroundProbe) foregroundDiscovering = false;
                     releaseMulticastLock();
                 });
             }
@@ -176,7 +316,7 @@ public class WirelessEndpointResolver {
                     mainHandler.post(() -> {
                         if (currentSession != sessionId || !isDiscovering) return;
                         String name = serviceInfo.getServiceName();
-                        if (name != null && name.equals(activeServiceName) && lastResolvedPort > 0) {
+                        if (!isBackgroundProbe && name != null && name.equals(activeServiceName) && lastResolvedPort > 0) {
                             return; // Already resolved and active
                         }
                         for (NsdServiceInfo pending : pendingResolves) {
@@ -208,9 +348,15 @@ public class WirelessEndpointResolver {
         try {
             nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discoveryListener);
             isDiscovering = true;
+            if (!isBackgroundProbe) {
+                foregroundDiscovering = true;
+            }
         } catch (Exception e) {
             Log.w(TAG, "Failed to start NsdManager discovery", e);
             isDiscovering = false;
+            if (!isBackgroundProbe) {
+                foregroundDiscovering = false;
+            }
             releaseMulticastLock();
         }
     }
@@ -231,6 +377,9 @@ public class WirelessEndpointResolver {
             }
         }
         isDiscovering = false;
+        if (!isBackgroundProbe) {
+            foregroundDiscovering = false;
+        }
         discoveryListener = null;
         releaseMulticastLock();
     }
@@ -246,14 +395,18 @@ public class WirelessEndpointResolver {
 
     private void enqueueResolve(int expectedSession, NsdServiceInfo serviceInfo) {
         if (expectedSession != sessionId || !isDiscovering || nsdManager == null) return;
-        pendingResolves.offer(serviceInfo);
+        if (matchesOwnServicePrefix(serviceInfo.getServiceName(), lastOwnServicePrefix)) {
+            pendingResolves.addFirst(serviceInfo);
+        } else {
+            pendingResolves.addLast(serviceInfo);
+        }
         drainResolveQueue(expectedSession);
     }
 
     @SuppressWarnings("deprecation")
     private void drainResolveQueue(int expectedSession) {
         if (expectedSession != sessionId || isResolving || !isDiscovering || nsdManager == null) return;
-        NsdServiceInfo next = pendingResolves.poll();
+        NsdServiceInfo next = pendingResolves.pollFirst();
         if (next == null) return;
 
         isResolving = true;
@@ -265,7 +418,7 @@ public class WirelessEndpointResolver {
                 drainResolveQueue(expectedSession);
             }
         };
-        mainHandler.postDelayed(watchdog, 4000);
+        mainHandler.postDelayed(watchdog, RESOLVE_WATCHDOG_MS);
 
         try {
             nsdManager.resolveService(next, new NsdManager.ResolveListener() {
@@ -283,7 +436,11 @@ public class WirelessEndpointResolver {
                                 && retriedServiceNames.add(svcName)) {
                             mainHandler.postDelayed(() -> {
                                 if (expectedSession != sessionId || !isDiscovering) return;
-                                pendingResolves.offer(next);
+                                if (matchesOwnServicePrefix(svcName, lastOwnServicePrefix)) {
+                                    pendingResolves.addFirst(next);
+                                } else {
+                                    pendingResolves.addLast(next);
+                                }
                                 drainResolveQueue(expectedSession);
                             }, 250);
                         } else {
@@ -314,6 +471,10 @@ public class WirelessEndpointResolver {
                         if (expectedSession != sessionId || thisResolveSeq != currentResolveSeq) return;
                         isResolving = false;
                         if (isOwnDevice && port > 0) {
+                            String prefix = extractAdbInstancePrefix(resolvedName);
+                            if (prefix != null) {
+                                lastOwnServicePrefix = prefix;
+                            }
                             String ipv4 = (host instanceof java.net.Inet4Address && !host.isLoopbackAddress())
                                     ? host.getHostAddress()
                                     : AdbSettingsHelper.getWifiIpv4Address(appContext);
@@ -323,6 +484,7 @@ public class WirelessEndpointResolver {
                                 activeServiceName = resolvedName;
                                 lastResolvedIp = displayIp;
                                 lastResolvedPort = port;
+                                lastResolvedAtElapsedMs = SystemClock.elapsedRealtime();
                                 pendingResolves.clear();
                                 retriedServiceNames.clear();
                                 notifyEndpoint(displayIp, port);

@@ -177,6 +177,66 @@ public class AutoDisableMathTest {
     }
 
     @Test
+    public void testCalculateRemainingMillisAndConversion() {
+        long now = 10_000L;
+        long maxValid = 600_000L;
+
+        assertEquals(-1L, AutoLockUtils.calculateRemainingMillis(-1L, now, maxValid));
+        assertEquals(-1L, AutoLockUtils.calculateRemainingMillis(0L, now, maxValid));
+        assertEquals(-1L, AutoLockUtils.calculateRemainingMillis(now + maxValid + 1L, now, maxValid));
+        assertEquals(0L, AutoLockUtils.calculateRemainingMillis(now - 500L, now, maxValid));
+        assertEquals(0L, AutoLockUtils.calculateRemainingMillis(now, now, maxValid));
+        assertEquals(500L, AutoLockUtils.calculateRemainingMillis(now + 500L, now, maxValid));
+        assertEquals(599_400L, AutoLockUtils.calculateRemainingMillis(now + 599_400L, now, maxValid));
+
+        assertEquals(-1, AutoLockUtils.millisToCeilSeconds(-1L));
+        assertEquals(0, AutoLockUtils.millisToCeilSeconds(0L));
+        assertEquals(1, AutoLockUtils.millisToCeilSeconds(1L));
+        assertEquals(1, AutoLockUtils.millisToCeilSeconds(1000L));
+        assertEquals(2, AutoLockUtils.millisToCeilSeconds(1001L));
+        assertEquals(600, AutoLockUtils.millisToCeilSeconds(599_400L));
+    }
+
+    @Test
+    public void testUsbMonitorNotificationFormatting() {
+        // Connected takes priority even if a stale remaining value is passed
+        assertEquals("USB cable connected • Port actively in use", UsbMonitorService.formatSubtitle(true, 120));
+        assertEquals("USB cable connected • Port actively in use", UsbMonitorService.formatSubtitle(true, -1));
+
+        // Active unplugged countdown uses exact mm:ss / h:mm:ss format
+        assertEquals("Unplugged • Auto-disabling in 10:00", UsbMonitorService.formatSubtitle(false, 600));
+        assertEquals("Unplugged • Auto-disabling in 9:59", UsbMonitorService.formatSubtitle(false, 599));
+        assertEquals("Unplugged • Auto-disabling in 1:59", UsbMonitorService.formatSubtitle(false, 119));
+        assertEquals("Unplugged • Auto-disabling in 1:00", UsbMonitorService.formatSubtitle(false, 60));
+        assertEquals("Unplugged • Auto-disabling in 0:59", UsbMonitorService.formatSubtitle(false, 59));
+        assertEquals("Unplugged • Auto-disabling in 0:05", UsbMonitorService.formatSubtitle(false, 5));
+        assertEquals("Unplugged • Auto-disabling in 1:00:00", UsbMonitorService.formatSubtitle(false, 3600));
+
+        // No active countdown
+        assertEquals("Monitoring physical USB port", UsbMonitorService.formatSubtitle(false, 0));
+        assertEquals("Monitoring physical USB port", UsbMonitorService.formatSubtitle(false, -1));
+    }
+
+    @Test
+    public void testUsbMonitorNextTickDelay() {
+        // Expired / invalid
+        assertEquals(0L, UsbMonitorService.computeNextTickDelayMs(0L, true));
+        assertEquals(0L, UsbMonitorService.computeNextTickDelayMs(-500L, true));
+        assertEquals(0L, UsbMonitorService.computeNextTickDelayMs(0L, false));
+
+        // Screen interactive: aligns cleanly to next second boundary (+25ms safety buffer)
+        assertEquals(1025L, UsbMonitorService.computeNextTickDelayMs(600_000L, true));
+        assertEquals(425L, UsbMonitorService.computeNextTickDelayMs(599_400L, true));
+        assertEquals(26L, UsbMonitorService.computeNextTickDelayMs(599_001L, true));
+        assertEquals(1025L, UsbMonitorService.computeNextTickDelayMs(1_000L, true));
+        assertEquals(525L, UsbMonitorService.computeNextTickDelayMs(500L, true));
+
+        // Screen off: single deadline wait (+50ms safety buffer), no intermediate 1s wakeups
+        assertEquals(600_050L, UsbMonitorService.computeNextTickDelayMs(600_000L, false));
+        assertEquals(599_450L, UsbMonitorService.computeNextTickDelayMs(599_400L, false));
+    }
+
+    @Test
     public void testNeedsExportScriptLogic() {
         // Condition: !hasPermission || blockerState == AUTO_BLOCKER_ACTIVE
 
@@ -266,6 +326,7 @@ public class AutoDisableMathTest {
         assertNull(AutoDisableManager.getSafeContext(null));
         assertFalse(AutoDisableManager.isAutoDisableEnabled(null));
         assertEquals(AutoDisableManager.DEFAULT_TIMEOUT_MINUTES, AutoDisableManager.getTimeoutMinutes(null));
+        assertEquals(-1L, AutoDisableManager.getRemainingMillis(null));
         assertEquals(-1, AutoDisableManager.getRemainingSeconds(null));
         assertFalse(AutoDisableManager.isUsbConnected(null));
         AutoDisableManager.setAutoDisableEnabled(null, true);

@@ -42,7 +42,7 @@
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"
-                    android:src="@drawable/ic_qs_wireless_adb"
+                    android:src="@drawable/ic_tile_wireless"
                     app:tint="?attr/colorOnSurfaceVariant"
                     android:contentDescription="@string/desc_wireless_adb_state_icon" />
             </com.google.android.material.card.MaterialCardView>

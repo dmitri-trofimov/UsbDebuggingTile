@@ -34,6 +34,7 @@ public class WirelessAutoDisableManager {
 
     public static final String ACTION_WIFI_AUTO_DISABLE = "dev.vibecoder.debugport.action.WIFI_AUTO_DISABLE";
     public static final String ACTION_WIFI_RE_ENABLE = "dev.vibecoder.debugport.action.WIFI_RE_ENABLE";
+    public static final String ACTION_WIFI_MANUAL_DISABLE = "dev.vibecoder.debugport.action.WIFI_MANUAL_DISABLE";
 
     public static final int NOTIFICATION_ID_WIFI_AUTO_DISABLED = 1002;
     private static final int REQ_CODE_ALARM = 10;
@@ -144,10 +145,15 @@ public class WirelessAutoDisableManager {
     }
 
     private static void checkAndHandleOsReversion(Context appContext, boolean preferTileCollapse) {
+        if (WirelessAdbCycleHelper.isRestarting()) {
+            return;
+        }
         if (!AdbSettingsHelper.isWirelessAdbEnabled(appContext)) {
             Log.w(TAG, "OS reverted adb_wifi_enabled to 0 (untrusted Wi-Fi network or Auto Blocker)");
             cancelTimeout(appContext);
             WirelessEndpointResolver.clearCache();
+            WirelessKeepAliveManager.onExplicitDisable(appContext);
+            WirelessKeepAliveService.syncServiceState(appContext);
 
             WirelessDebugTileService liveTile = listeningTileRef != null ? listeningTileRef.get() : null;
             MainActivity liveActivity = resumedActivityRef != null ? resumedActivityRef.get() : null;
@@ -202,6 +208,7 @@ public class WirelessAutoDisableManager {
         if (isAutoDisableEnabled(context) && AdbSettingsHelper.isWirelessAdbEnabled(context)) {
             cancelTimeout(context);
             scheduleTimeout(context, minutes * 60L * 1000L);
+            WirelessKeepAliveService.updateNotificationIfRunning(context);
         }
     }
 
@@ -214,6 +221,7 @@ public class WirelessAutoDisableManager {
             int mins = getTimeoutMinutes(context);
             cancelTimeout(context);
             scheduleTimeout(context, mins * 60L * 1000L);
+            WirelessKeepAliveService.updateNotificationIfRunning(context);
         }
     }
 
@@ -248,12 +256,19 @@ public class WirelessAutoDisableManager {
         boolean enabled = isAutoDisableEnabled(context);
         boolean isWirelessOn = AdbSettingsHelper.isWirelessAdbEnabled(context);
 
+        if (!isWirelessOn && (WirelessAdbCycleHelper.isRestarting()
+                || WirelessKeepAliveManager.isWaitingForWifiReconnect())) {
+            // Preserve active Session Auto-Lock timer during brief ADB recovery cycles or Wi-Fi reconnect grace
+            return;
+        }
+
         if (isWirelessOn) {
             cancelNotification(context);
         }
 
         if (!enabled || !isWirelessOn) {
             cancelTimeout(context);
+            WirelessKeepAliveService.syncServiceState(context);
             return;
         }
 
@@ -261,6 +276,7 @@ public class WirelessAutoDisableManager {
             cancelTimeout(context);
             long delayMillis = getTimeoutMinutes(context) * 60L * 1000L;
             scheduleTimeout(context, delayMillis);
+            WirelessKeepAliveService.syncServiceState(context);
             return;
         }
 
@@ -270,9 +286,13 @@ public class WirelessAutoDisableManager {
         } else if (remainingSec < 0) {
             long delayMillis = getTimeoutMinutes(context) * 60L * 1000L;
             scheduleTimeout(context, delayMillis);
+            WirelessKeepAliveService.syncServiceState(context);
         } else if (!hasPendingAlarm(context)) {
             Log.i(TAG, "Re-arming missing Wireless AlarmManager timer for remaining " + remainingSec + "s");
             scheduleTimeout(context, remainingSec * 1000L);
+            WirelessKeepAliveService.syncServiceState(context);
+        } else {
+            WirelessKeepAliveService.syncServiceState(context);
         }
     }
 
@@ -368,8 +388,11 @@ public class WirelessAutoDisableManager {
         }
 
         try {
+            WirelessAdbCycleHelper.cancelRestart();
             AdbSettingsHelper.setWirelessAdbEnabled(context, false);
             WirelessEndpointResolver.clearCache();
+            WirelessKeepAliveManager.onExplicitDisable(context);
+            WirelessKeepAliveService.syncServiceState(context);
             Log.i(TAG, "SUCCESS: Wireless Debugging automatically disabled after session timeout");
 
             cancelTimeout(context);
@@ -377,6 +400,8 @@ public class WirelessAutoDisableManager {
         } catch (SecurityException e) {
             Log.e(TAG, "SecurityException while auto-disabling Wireless ADB", e);
             cancelTimeout(context);
+            WirelessKeepAliveManager.onExplicitDisable(context);
+            WirelessKeepAliveService.syncServiceState(context);
             showPermissionMissingNotification(
                     context,
                     "Permission Needed to Turn Off",
@@ -385,29 +410,32 @@ public class WirelessAutoDisableManager {
         }
     }
 
-    public static synchronized int getRemainingSeconds(Context context) {
-        if (context == null) return -1;
+    public static synchronized long getRemainingMillis(Context context) {
+        if (context == null) return -1L;
         Context safeContext = AutoDisableManager.getSafeContext(context);
-        if (safeContext == null) return -1;
+        if (safeContext == null) return -1L;
         SharedPreferences prefs = safeContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
         long triggerElapsed = prefs.getLong(KEY_WIFI_TRIGGER_REALTIME, 0);
-        if (triggerElapsed <= 0) return -1;
+        if (triggerElapsed <= 0) return -1L;
 
         int storedBootCount = prefs.getInt(KEY_WIFI_BOOT_COUNT, -1);
         int currentBootCount = AutoDisableManager.getCurrentBootCount(context);
         if (storedBootCount != -1 && currentBootCount != -1 && storedBootCount != currentBootCount) {
-            // Rebooted
             prefs.edit().remove(KEY_WIFI_TRIGGER_REALTIME).remove(KEY_WIFI_BOOT_COUNT).apply();
-            return -1;
+            return -1L;
         }
 
         long maxValidMillis = getTimeoutMinutes(context) * 60L * 1000L + 5_000L;
-        int remaining = AutoLockUtils.calculateRemainingSeconds(triggerElapsed, maxValidMillis);
-        if (remaining < 0) {
+        long remaining = AutoLockUtils.calculateRemainingMillis(triggerElapsed, maxValidMillis);
+        if (remaining < 0L) {
             prefs.edit().remove(KEY_WIFI_TRIGGER_REALTIME).remove(KEY_WIFI_BOOT_COUNT).apply();
-            return -1;
+            return -1L;
         }
         return remaining;
+    }
+
+    public static synchronized int getRemainingSeconds(Context context) {
+        return AutoLockUtils.millisToCeilSeconds(getRemainingMillis(context));
     }
 
     public static void cancelNotification(Context context) {

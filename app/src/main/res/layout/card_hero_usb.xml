@@ -43,7 +43,7 @@
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"
-                    android:src="@drawable/ic_qs_adb"
+                    android:src="@drawable/ic_tile_usb"
                     app:tint="?attr/colorOnSurfaceVariant"
                     android:contentDescription="@string/desc_usb_adb_state_icon" />
             </com.google.android.material.card.MaterialCardView>

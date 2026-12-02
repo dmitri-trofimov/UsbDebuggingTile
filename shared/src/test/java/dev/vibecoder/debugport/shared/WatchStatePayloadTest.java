@@ -92,6 +92,35 @@ public class WatchStatePayloadTest {
         assertTrue(decoded.keepWifiAwakeEnabled);
         assertTrue(decoded.autoRecoverAdbEnabled);
         assertTrue(decoded.ignoringBatteryOptimizations);
+        assertFalse(decoded.notificationPermissionGranted);
+        assertFalse(decoded.wakeServiceBlocked);
+    }
+
+    @Test
+    public void encodeDecode_roundTripsNotificationAndWakeBlockedFlags() {
+        WatchState original = new WatchState(
+                true,
+                true,
+                true,
+                false,
+                "192.168.1.44",
+                42001,
+                false,
+                1731523200999L,
+                true,
+                30,
+                900000L,
+                true,
+                true,
+                false,
+                true,
+                true
+        );
+        WatchState decoded = WatchStatePayload.decode(WatchStatePayload.encode(original));
+        assertEquals(original, decoded);
+        assertFalse(decoded.ignoringBatteryOptimizations);
+        assertTrue(decoded.notificationPermissionGranted);
+        assertTrue(decoded.wakeServiceBlocked);
     }
 
     @Test
@@ -130,5 +159,7 @@ public class WatchStatePayloadTest {
         assertFalse(decoded.keepWifiAwakeEnabled);
         assertFalse(decoded.autoRecoverAdbEnabled);
         assertFalse(decoded.ignoringBatteryOptimizations);
+        assertFalse(decoded.notificationPermissionGranted);
+        assertFalse(decoded.wakeServiceBlocked);
     }
 }

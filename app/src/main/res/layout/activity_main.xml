@@ -42,10 +42,11 @@
             <include layout="@layout/card_autolock_usb" />
 
             <!-- ===================================================================== -->
-            <!-- GROUP 2: WIRELESS DEBUGGING + ENDPOINT + SESSION AUTO-LOCK            -->
+            <!-- GROUP 2: WIRELESS DEBUGGING + ENDPOINT + KEEP DISCOVERABLE + AUTO-LOCK -->
             <!-- ===================================================================== -->
             <include layout="@layout/card_hero_wireless" />
             <include layout="@layout/card_endpoint_wireless" />
+            <include layout="@layout/card_wifi_keepalive_wireless" />
             <include layout="@layout/card_autolock_wireless" />
 
             <!-- ===================================================================== -->

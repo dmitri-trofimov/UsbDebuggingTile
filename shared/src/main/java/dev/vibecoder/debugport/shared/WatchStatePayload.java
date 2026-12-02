@@ -21,6 +21,8 @@ public final class WatchStatePayload {
     private static final String KEY_KEEP_WIFI_AWAKE = "keep_wifi";
     private static final String KEY_AUTO_RECOVER_ADB = "auto_recover";
     private static final String KEY_IGNORING_BATTERY_OPT = "batt_unrestricted";
+    private static final String KEY_NOTIF_PERM = "notif_perm";
+    private static final String KEY_WAKE_SVC_BLOCKED = "wake_blocked";
 
     private WatchStatePayload() {
     }
@@ -43,7 +45,9 @@ public final class WatchStatePayload {
                 + KEY_AUTO_DISABLE_REMAINING_MS + "=" + state.autoDisableRemainingMs + "\n"
                 + KEY_KEEP_WIFI_AWAKE + "=" + (state.keepWifiAwakeEnabled ? "1" : "0") + "\n"
                 + KEY_AUTO_RECOVER_ADB + "=" + (state.autoRecoverAdbEnabled ? "1" : "0") + "\n"
-                + KEY_IGNORING_BATTERY_OPT + "=" + (state.ignoringBatteryOptimizations ? "1" : "0");
+                + KEY_IGNORING_BATTERY_OPT + "=" + (state.ignoringBatteryOptimizations ? "1" : "0") + "\n"
+                + KEY_NOTIF_PERM + "=" + (state.notificationPermissionGranted ? "1" : "0") + "\n"
+                + KEY_WAKE_SVC_BLOCKED + "=" + (state.wakeServiceBlocked ? "1" : "0");
         return payload.getBytes(StandardCharsets.UTF_8);
     }
 
@@ -68,6 +72,8 @@ public final class WatchStatePayload {
         boolean keepWifiAwake = false;
         boolean autoRecoverAdb = false;
         boolean ignoringBatteryOpt = false;
+        boolean notificationPerm = false;
+        boolean wakeServiceBlocked = false;
         boolean hasAnyKnownKey = false;
 
         for (String line : lines) {
@@ -132,6 +138,14 @@ public final class WatchStatePayload {
                     ignoringBatteryOpt = "1".equals(val);
                     hasAnyKnownKey = true;
                     break;
+                case KEY_NOTIF_PERM:
+                    notificationPerm = "1".equals(val);
+                    hasAnyKnownKey = true;
+                    break;
+                case KEY_WAKE_SVC_BLOCKED:
+                    wakeServiceBlocked = "1".equals(val);
+                    hasAnyKnownKey = true;
+                    break;
                 default:
                     break;
             }
@@ -154,7 +168,9 @@ public final class WatchStatePayload {
                 autoDisableRemainingMs,
                 keepWifiAwake,
                 autoRecoverAdb,
-                ignoringBatteryOpt
+                ignoringBatteryOpt,
+                notificationPerm,
+                wakeServiceBlocked
         );
     }
 

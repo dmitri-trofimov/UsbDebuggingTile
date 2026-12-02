@@ -25,6 +25,8 @@ import java.util.Enumeration;
 public final class AdbSettingsHelper {
 
     public static final String SETTING_ADB_WIFI_ENABLED = "adb_wifi_enabled";
+    public static final String SETTING_ADB_ALLOWED_CONNECTION_TIME = "adb_allowed_connection_time";
+    private static final long DEFAULT_ADB_AUTH_TIMEOUT_MS = 604_800_000L;
 
     private AdbSettingsHelper() {
     }
@@ -33,6 +35,25 @@ public final class AdbSettingsHelper {
         if (context == null) return false;
         return context.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
                 == PackageManager.PERMISSION_GRANTED;
+    }
+
+    public static void ensureAdbAuthTimeoutDisabled(Context context) {
+        if (context == null || !hasSecureSettingsPermission(context)) return;
+        try {
+            long current = Settings.Global.getLong(
+                    context.getContentResolver(),
+                    SETTING_ADB_ALLOWED_CONNECTION_TIME,
+                    DEFAULT_ADB_AUTH_TIMEOUT_MS
+            );
+            if (current != 0L) {
+                Settings.Global.putLong(
+                        context.getContentResolver(),
+                        SETTING_ADB_ALLOWED_CONNECTION_TIME,
+                        0L
+                );
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public static boolean isUsbAdbEnabled(Context context) {
@@ -46,6 +67,9 @@ public final class AdbSettingsHelper {
 
     public static void setUsbAdbEnabled(Context context, boolean enabled) throws SecurityException {
         if (context == null) return;
+        if (enabled) {
+            ensureAdbAuthTimeoutDisabled(context);
+        }
         Settings.Global.putInt(
                 context.getContentResolver(),
                 Settings.Global.ADB_ENABLED,
@@ -83,6 +107,9 @@ public final class AdbSettingsHelper {
 
     public static void setWirelessAdbEnabled(Context context, boolean enabled) throws SecurityException {
         if (context == null || !isWirelessAdbSupported()) return;
+        if (enabled) {
+            ensureAdbAuthTimeoutDisabled(context);
+        }
         Settings.Global.putInt(
                 context.getContentResolver(),
                 SETTING_ADB_WIFI_ENABLED,

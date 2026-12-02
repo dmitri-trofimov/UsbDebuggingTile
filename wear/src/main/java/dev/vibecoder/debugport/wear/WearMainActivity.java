@@ -1,7 +1,9 @@
 package dev.vibecoder.debugport.wear;
 
 import android.Manifest;
+import android.app.NotificationManager;
 import android.content.Context;
+import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
 import android.database.ContentObserver;
@@ -34,6 +36,7 @@ public class WearMainActivity extends AppCompatActivity {
 
     private static final long ENABLE_VERIFY_DELAY_MS = 700L;
     private static final String PREF_KEY_NOTIF_REQUESTED = "key_watch_notif_requested";
+    public static final String EXTRA_REQUEST_MISSING_PERMS = "extra_request_missing_perms";
 
     private ActivityWearMainBinding binding;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
@@ -80,10 +83,19 @@ public class WearMainActivity extends AppCompatActivity {
 
         binding.btnToggleWireless.setOnClickListener(v -> onToggleWirelessClicked());
         binding.btnRestartWireless.setOnClickListener(v -> onRestartWirelessClicked());
+        binding.btnFixWatchPerms.setOnClickListener(v -> onFixWatchPermsClicked());
+        binding.rowPermission.setOnClickListener(v -> {
+            if (!WatchAdbHelper.hasSecureSettingsPermission(this)) {
+                showBanner(getString(R.string.wear_hint_grant_cmd));
+            } else {
+                clearBanner();
+            }
+        });
         binding.rowWifi.setOnClickListener(v -> WatchAdbHelper.openWifiSettings(this));
         binding.rowKeepWifi.setOnClickListener(v -> onToggleKeepWifiClicked());
         binding.rowAutoRecover.setOnClickListener(v -> onToggleAutoRecoverClicked());
         binding.rowBatteryOpt.setOnClickListener(v -> WatchAdbHelper.requestIgnoreBatteryOptimizations(this));
+        binding.rowNotifications.setOnClickListener(v -> promptNotificationPermission());
         binding.rowUsbAdb.setOnClickListener(v -> onToggleUsbAdbClicked());
         binding.btnWifiSettings.setOnClickListener(v -> WatchAdbHelper.openWifiSettings(this));
         binding.btnDevOptions.setOnClickListener(v -> WatchAdbHelper.openWirelessDebuggingSettings(this));
@@ -91,13 +103,34 @@ public class WearMainActivity extends AppCompatActivity {
         endpointResolver = new WatchEndpointResolver(this, (ip, port) -> {
             resolvedIp = ip;
             resolvedPort = port;
+            WatchWifiWakeManager.onEndpointResolved();
             updateEndpointRow(
-                    WatchAdbHelper.isWirelessAdbEnabled(this),
+                    WatchAdbHelper.isWirelessAdbEnabled(this)
+                            || WatchAdbCycleHelper.isRestarting()
+                            || WatchWifiWakeManager.isPendingWifiEnable(),
                     WatchAdbHelper.isWifiConnected(this),
                     WatchAdbHelper.getWifiIpAddress(this)
             );
             WatchStateSyncHelper.syncStateToPhone(this, false, null);
         });
+
+        handleIncomingIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleIncomingIntent(intent);
+        refreshStatus();
+    }
+
+    private void handleIncomingIntent(Intent intent) {
+        if (intent == null) return;
+        if (intent.getBooleanExtra(EXTRA_REQUEST_MISSING_PERMS, false)) {
+            intent.removeExtra(EXTRA_REQUEST_MISSING_PERMS);
+            mainHandler.post(this::onFixWatchPermsClicked);
+        }
     }
 
     @Override
@@ -105,6 +138,12 @@ public class WearMainActivity extends AppCompatActivity {
         super.onStart();
         registerObservers();
         syncEndpointDiscovery();
+        refreshStatus();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
         refreshStatus();
     }
 
@@ -125,16 +164,27 @@ public class WearMainActivity extends AppCompatActivity {
             return;
         }
 
-        boolean targetState = !WatchAdbHelper.isWirelessAdbEnabled(this);
+        boolean currentlyActive = WatchAdbHelper.isWirelessAdbEnabled(this)
+                || WatchAdbCycleHelper.isRestarting()
+                || WatchWifiWakeManager.isPendingWifiEnable();
+        boolean targetState = !currentlyActive;
         cancelEnableVerification();
         WatchAdbCycleHelper.cancelRestart();
+        WatchWifiWakeManager.cancelPendingWifiEnable();
         clearBanner();
         if (!targetState) {
+            WatchEndpointResolver.stopActiveProbe();
             WatchEndpointResolver.clearCache();
             resolvedPort = -1;
             WatchWifiWakeManager.onExplicitDisable(this);
             WatchWifiWakeService.syncServiceState(this);
             WatchAutoDisableManager.cancelTimeout(this);
+        } else if (!WatchAdbHelper.isWifiConnected(this) && WatchWifiWakeManager.isKeepWifiAwakeEnabled(this)) {
+            requestNotificationPermissionIfNeeded();
+            WatchWifiWakeManager.beginPendingWifiEnable(this, null, () -> runOnUiThread(() -> refreshStatus(true)));
+            syncEndpointDiscovery();
+            refreshStatus(true);
+            return;
         }
 
         try {
@@ -153,6 +203,7 @@ public class WearMainActivity extends AppCompatActivity {
             if (WatchWifiWakeManager.isKeepWifiAwakeEnabled(this)) {
                 requestNotificationPermissionIfNeeded();
             }
+            WatchWifiWakeManager.resetProbeRecoveryCounter();
             WatchWifiWakeManager.onWirelessAdbIntendedOn(this);
             WatchWifiWakeService.syncServiceState(this);
             WatchAutoDisableManager.updateAutoDisableState(this, true);
@@ -161,6 +212,9 @@ public class WearMainActivity extends AppCompatActivity {
         refreshStatus();
 
         if (targetState) {
+            if (WatchAdbHelper.isWifiConnected(this)) {
+                WatchWifiWakeManager.probeAndRecoverIfNeeded(this, null);
+            }
             pendingVerifyRunnable = () -> {
                 boolean reverted = WatchAdbHelper.didEnableRevert(
                         true,
@@ -190,8 +244,40 @@ public class WearMainActivity extends AppCompatActivity {
         cancelEnableVerification();
         clearBanner();
         resolvedPort = -1;
+        WatchWifiWakeManager.resetProbeRecoveryCounter();
         WatchAdbCycleHelper.restartWirelessAdb(this, null, () -> refreshStatus(false));
         refreshStatus(false);
+    }
+
+    private void onFixWatchPermsClicked() {
+        if (!WatchAdbHelper.isIgnoringBatteryOptimizations(this)) {
+            WatchAdbHelper.requestIgnoreBatteryOptimizations(this);
+            return;
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                && !WatchAdbHelper.hasNotificationPermission(this)) {
+            promptNotificationPermission();
+        }
+    }
+
+    private void promptNotificationPermission() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (!WatchAdbHelper.hasNotificationPermission(this)) {
+                boolean alreadyRequested = getSharedPreferences("debugport_watch_prefs", Context.MODE_PRIVATE)
+                        .getBoolean(PREF_KEY_NOTIF_REQUESTED, false);
+                if (!alreadyRequested || shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)) {
+                    getSharedPreferences("debugport_watch_prefs", Context.MODE_PRIVATE)
+                            .edit()
+                            .putBoolean(PREF_KEY_NOTIF_REQUESTED, true)
+                            .apply();
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+                } else {
+                    WatchAdbHelper.openAppNotificationSettings(this);
+                }
+            } else {
+                WatchAdbHelper.openAppNotificationSettings(this);
+            }
+        }
     }
 
     private void onToggleKeepWifiClicked() {
@@ -283,15 +369,27 @@ public class WearMainActivity extends AppCompatActivity {
     private void refreshStatus(boolean syncToPhone) {
         boolean hasPermission = WatchAdbHelper.hasSecureSettingsPermission(this);
         boolean restarting = WatchAdbCycleHelper.isRestarting();
-        boolean wirelessEnabled = WatchAdbHelper.isWirelessAdbEnabled(this) || restarting;
+        boolean pendingWifiEnable = WatchWifiWakeManager.isPendingWifiEnable();
+        boolean wirelessEnabled = WatchAdbHelper.isWirelessAdbEnabled(this) || restarting || pendingWifiEnable;
         boolean usbAdbEnabled = WatchAdbHelper.isUsbAdbEnabled(this);
         boolean wifiConnected = WatchAdbHelper.isWifiConnected(this);
         String wifiIp = wifiConnected ? WatchAdbHelper.getWifiIpAddress(this) : null;
         boolean keepWifiAwake = WatchWifiWakeManager.isKeepWifiAwakeEnabled(this);
         boolean autoRecoverAdb = WatchWifiWakeManager.isAutoRecoverAdbEnabled(this);
         boolean ignoringBatteryOpt = WatchAdbHelper.isIgnoringBatteryOptimizations(this);
+        boolean hasNotifPerm = WatchAdbHelper.hasNotificationPermission(this);
 
-        if (wirelessEnabled && !restarting) {
+        if (ignoringBatteryOpt && hasNotifPerm) {
+            try {
+                NotificationManager nm = getSystemService(NotificationManager.class);
+                if (nm != null) {
+                    nm.cancel(WatchDataLayerListenerService.NOTIFICATION_ID_SETUP);
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        if (wirelessEnabled && !restarting && !pendingWifiEnable) {
             WatchWifiWakeManager.onWirelessAdbIntendedOn(this);
             WatchWifiWakeService.syncServiceState(this);
         }
@@ -300,15 +398,44 @@ public class WearMainActivity extends AppCompatActivity {
         updateToggleButton(hasPermission, wirelessEnabled);
         updateEndpointRow(wirelessEnabled, wifiConnected, wifiIp);
         binding.btnRestartWireless.setVisibility(wirelessEnabled && hasPermission ? View.VISIBLE : View.GONE);
-        binding.btnRestartWireless.setEnabled(!restarting);
+        binding.btnRestartWireless.setEnabled(!restarting && !pendingWifiEnable);
+        updateFixPermsButton(ignoringBatteryOpt, hasNotifPerm);
         updatePermissionRow(hasPermission);
         updateWifiRow(wifiConnected, wifiIp);
         updateKeepWifiRows(keepWifiAwake, autoRecoverAdb);
         updateBatteryOptRow(ignoringBatteryOpt);
+        updateNotificationsRow(hasNotifPerm);
         updateUsbAdbRow(usbAdbEnabled);
         if (syncToPhone) {
             WatchStateSyncHelper.syncStateToPhone(this, false, null);
         }
+    }
+
+    private void updateFixPermsButton(boolean ignoringBatteryOpt, boolean hasNotifPerm) {
+        if (!ignoringBatteryOpt) {
+            binding.btnFixWatchPerms.setText(R.string.wear_btn_fix_battery);
+            binding.btnFixWatchPerms.setVisibility(View.VISIBLE);
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotifPerm) {
+            binding.btnFixWatchPerms.setText(R.string.wear_btn_fix_notifications);
+            binding.btnFixWatchPerms.setVisibility(View.VISIBLE);
+        } else {
+            binding.btnFixWatchPerms.setVisibility(View.GONE);
+        }
+    }
+
+    private void updateNotificationsRow(boolean hasNotifPerm) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            binding.rowNotifications.setVisibility(View.GONE);
+            return;
+        }
+        binding.rowNotifications.setVisibility(View.VISIBLE);
+        binding.txtNotificationsStatus.setText(
+                hasNotifPerm ? R.string.wear_notif_allowed : R.string.wear_notif_blocked
+        );
+        binding.txtNotificationsStatus.setTextColor(ContextCompat.getColor(
+                this,
+                hasNotifPerm ? R.color.status_ok : R.color.status_warn
+        ));
     }
 
     private void updateKeepWifiRows(boolean keepWifiAwake, boolean autoRecoverAdb) {
@@ -344,7 +471,9 @@ public class WearMainActivity extends AppCompatActivity {
         binding.txtEndpoint.setVisibility(View.VISIBLE);
         String ip = currentIp != null ? currentIp : resolvedIp;
         if (!wifiConnected || ip == null || ip.trim().isEmpty()) {
-            binding.txtEndpoint.setText(R.string.wear_endpoint_waiting_ip);
+            binding.txtEndpoint.setText(WatchWifiWakeManager.isPendingWifiEnable()
+                    ? R.string.wear_endpoint_waking_wifi
+                    : R.string.wear_endpoint_waiting_ip);
             return;
         }
         String formattedIp = WatchState.formatHostAddress(ip);

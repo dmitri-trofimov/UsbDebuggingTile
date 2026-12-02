@@ -184,13 +184,21 @@ public class WirelessDebugTileService extends TileService {
 
         boolean targetState = !isWirelessOn;
         WirelessAutoDisableManager.cancelEnableVerification();
+        WirelessAdbCycleHelper.cancelRestart();
 
         try {
             AdbSettingsHelper.setWirelessAdbEnabled(this, targetState);
-            if (!targetState) {
+            if (targetState) {
+                WirelessKeepAliveManager.onWirelessAdbIntendedOn(this);
+            } else {
                 WirelessEndpointResolver.clearCache();
+                WirelessKeepAliveManager.onExplicitDisable(this);
             }
             WirelessAutoDisableManager.updateAutoDisableState(this, targetState);
+            WirelessKeepAliveService.syncServiceState(this);
+            if (targetState) {
+                WirelessKeepAliveManager.probeAndRecoverIfNeeded(this);
+            }
         } catch (SecurityException e) {
             Log.e(TAG, "SecurityException while toggling Wireless ADB", e);
             openMainActivity(true, false);

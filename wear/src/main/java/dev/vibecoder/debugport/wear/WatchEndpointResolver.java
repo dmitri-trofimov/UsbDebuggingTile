@@ -6,13 +6,14 @@ import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.HashSet;
-import java.util.Queue;
 import java.util.Set;
 
 import dev.vibecoder.debugport.shared.WatchState;
@@ -25,6 +26,19 @@ public class WatchEndpointResolver {
 
     private static final String TAG = "WatchEndpointResolver";
     private static final String SERVICE_TYPE = "_adb-tls-connect._tcp";
+    private static final long RESOLVE_WATCHDOG_MS = 1500L;
+    private static volatile Handler probeHandler;
+
+    private static Handler getProbeHandler() {
+        if (probeHandler == null) {
+            synchronized (WatchEndpointResolver.class) {
+                if (probeHandler == null) {
+                    probeHandler = new Handler(Looper.getMainLooper());
+                }
+            }
+        }
+        return probeHandler;
+    }
 
     public interface EndpointListener {
         void onEndpointUpdated(String ipAddress, int port);
@@ -35,6 +49,7 @@ public class WatchEndpointResolver {
     private final WifiManager wifiManager;
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private final EndpointListener listener;
+    private final boolean isBackgroundProbe;
 
     private WifiManager.MulticastLock multicastLock;
     private NsdManager.DiscoveryListener discoveryListener;
@@ -44,23 +59,34 @@ public class WatchEndpointResolver {
     private int currentResolveSeq = 0;
     private int discoveryRetryCount = 0;
     private String activeServiceName = null;
-    private final Queue<NsdServiceInfo> pendingResolves = new ArrayDeque<>();
+    private final Deque<NsdServiceInfo> pendingResolves = new ArrayDeque<>();
     private final Set<String> retriedServiceNames = new HashSet<>();
 
     private static volatile String lastResolvedIp = null;
     private static volatile int lastResolvedPort = -1;
+    private static volatile long lastResolvedAtElapsedMs = 0L;
+    private static volatile boolean foregroundDiscovering = false;
+    private static volatile String lastOwnServicePrefix = null;
+    private static int activeProbeToken = 0;
     private static WatchEndpointResolver activeProbe = null;
+    private static Runnable activeProbeTimeoutRunnable = null;
 
     public WatchEndpointResolver(Context context, EndpointListener listener) {
+        this(context, listener, false);
+    }
+
+    private WatchEndpointResolver(Context context, EndpointListener listener, boolean isBackgroundProbe) {
         this.appContext = context != null ? context.getApplicationContext() : null;
         this.nsdManager = appContext != null ? (NsdManager) appContext.getSystemService(Context.NSD_SERVICE) : null;
         this.wifiManager = appContext != null ? (WifiManager) appContext.getSystemService(Context.WIFI_SERVICE) : null;
         this.listener = listener;
+        this.isBackgroundProbe = isBackgroundProbe;
     }
 
     public static void clearCache() {
         lastResolvedIp = null;
         lastResolvedPort = -1;
+        lastResolvedAtElapsedMs = 0L;
     }
 
     public static String getCachedIp() {
@@ -71,60 +97,118 @@ public class WatchEndpointResolver {
         return lastResolvedPort;
     }
 
+    public static long getLastResolvedAtElapsedMs() {
+        return lastResolvedAtElapsedMs;
+    }
+
+    public static boolean isForegroundDiscovering() {
+        return foregroundDiscovering;
+    }
+
+    static String extractAdbInstancePrefix(String serviceName) {
+        if (serviceName == null) return null;
+        String trimmed = serviceName.trim();
+        if (trimmed.isEmpty()) return null;
+        if (trimmed.startsWith("adb-")) {
+            int lastDash = trimmed.lastIndexOf('-');
+            if (lastDash > 4) {
+                return trimmed.substring(0, lastDash + 1);
+            }
+        }
+        return trimmed;
+    }
+
+    static boolean matchesOwnServicePrefix(String serviceName, String ownPrefix) {
+        return ownPrefix != null
+                && !ownPrefix.isEmpty()
+                && serviceName != null
+                && serviceName.trim().startsWith(ownPrefix);
+    }
+
     /**
      * Runs a bounded one-shot mDNS probe for background Data Layer triggers,
      * stopping as soon as a valid port resolves or {@code timeoutMs} elapses.
      */
     public static void probeOnce(Context context, long timeoutMs, EndpointListener callback) {
+        probeOnce(context, timeoutMs, callback, null);
+    }
+
+    /**
+     * Runs a bounded one-shot mDNS probe, invoking {@code onTimeout} if no valid port
+     * resolves before {@code timeoutMs} elapses.
+     */
+    public static void probeOnce(
+            Context context,
+            long timeoutMs,
+            EndpointListener callback,
+            Runnable onTimeout
+    ) {
         if (context == null) return;
         Context appCtx = context.getApplicationContext();
-        Handler handler = new Handler(Looper.getMainLooper());
+        Handler handler = getProbeHandler();
         handler.post(() -> {
-            stopActiveProbe();
+            stopActiveProbeImmediate();
             if (!WatchAdbHelper.isWirelessAdbEnabled(appCtx)) {
                 clearCache();
                 return;
             }
+            final int probeToken = ++activeProbeToken;
             final boolean[] finished = {false};
             final WatchEndpointResolver[] holder = new WatchEndpointResolver[1];
             final Runnable timeoutRunnable = () -> {
-                if (finished[0]) return;
+                if (finished[0] || probeToken != activeProbeToken) return;
                 finished[0] = true;
+                if (activeProbe == holder[0]) {
+                    activeProbe = null;
+                    activeProbeTimeoutRunnable = null;
+                }
                 if (holder[0] != null) {
                     holder[0].stop();
-                    if (activeProbe == holder[0]) {
-                        activeProbe = null;
-                    }
+                }
+                if (onTimeout != null) {
+                    onTimeout.run();
                 }
             };
             holder[0] = new WatchEndpointResolver(appCtx, (ip, port) -> {
-                if (finished[0]) return;
+                if (finished[0] || probeToken != activeProbeToken) return;
                 if (port > 0) {
                     finished[0] = true;
                     handler.removeCallbacks(timeoutRunnable);
-                    holder[0].stop();
                     if (activeProbe == holder[0]) {
                         activeProbe = null;
+                        activeProbeTimeoutRunnable = null;
                     }
+                    holder[0].stop();
                     if (callback != null) {
                         callback.onEndpointUpdated(ip, port);
                     }
                 }
-            });
+            }, true);
             activeProbe = holder[0];
+            activeProbeTimeoutRunnable = timeoutRunnable;
             handler.postDelayed(timeoutRunnable, Math.max(1000L, timeoutMs));
             holder[0].start();
         });
     }
 
     public static void stopActiveProbe() {
-        Handler handler = new Handler(Looper.getMainLooper());
-        handler.post(() -> {
-            if (activeProbe != null) {
-                activeProbe.stop();
-                activeProbe = null;
-            }
-        });
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            stopActiveProbeImmediate();
+        } else {
+            getProbeHandler().post(WatchEndpointResolver::stopActiveProbeImmediate);
+        }
+    }
+
+    private static void stopActiveProbeImmediate() {
+        activeProbeToken++;
+        if (activeProbeTimeoutRunnable != null) {
+            getProbeHandler().removeCallbacks(activeProbeTimeoutRunnable);
+            activeProbeTimeoutRunnable = null;
+        }
+        if (activeProbe != null) {
+            activeProbe.stop();
+            activeProbe = null;
+        }
     }
 
     public void start() {
@@ -151,7 +235,9 @@ public class WatchEndpointResolver {
                 lastResolvedPort = -1;
                 lastResolvedIp = currentIp;
             }
-            notifyEndpoint(currentIp, lastResolvedPort);
+            if (!isBackgroundProbe) {
+                notifyEndpoint(currentIp, lastResolvedPort);
+            }
         }
 
         acquireMulticastLock();
@@ -168,6 +254,7 @@ public class WatchEndpointResolver {
                 mainHandler.post(() -> {
                     if (currentSession != sessionId) return;
                     isDiscovering = false;
+                    if (!isBackgroundProbe) foregroundDiscovering = false;
                     releaseMulticastLock();
                     if (errorCode == NsdManager.FAILURE_ALREADY_ACTIVE && discoveryRetryCount < 3) {
                         discoveryRetryCount++;
@@ -186,6 +273,7 @@ public class WatchEndpointResolver {
                 mainHandler.post(() -> {
                     if (currentSession != sessionId) return;
                     isDiscovering = false;
+                    if (!isBackgroundProbe) foregroundDiscovering = false;
                     releaseMulticastLock();
                 });
             }
@@ -195,6 +283,7 @@ public class WatchEndpointResolver {
                 mainHandler.post(() -> {
                     if (currentSession == sessionId) {
                         isDiscovering = true;
+                        if (!isBackgroundProbe) foregroundDiscovering = true;
                         discoveryRetryCount = 0;
                     } else {
                         try {
@@ -210,6 +299,7 @@ public class WatchEndpointResolver {
                 mainHandler.post(() -> {
                     if (currentSession != sessionId) return;
                     isDiscovering = false;
+                    if (!isBackgroundProbe) foregroundDiscovering = false;
                     releaseMulticastLock();
                 });
             }
@@ -221,7 +311,7 @@ public class WatchEndpointResolver {
                     mainHandler.post(() -> {
                         if (currentSession != sessionId || !isDiscovering) return;
                         String name = serviceInfo.getServiceName();
-                        if (name != null && name.equals(activeServiceName) && lastResolvedPort > 0) {
+                        if (!isBackgroundProbe && name != null && name.equals(activeServiceName) && lastResolvedPort > 0) {
                             return;
                         }
                         for (NsdServiceInfo pending : pendingResolves) {
@@ -253,9 +343,15 @@ public class WatchEndpointResolver {
         try {
             nsdManager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discoveryListener);
             isDiscovering = true;
+            if (!isBackgroundProbe) {
+                foregroundDiscovering = true;
+            }
         } catch (Exception e) {
             Log.w(TAG, "Failed to start NsdManager discovery", e);
             isDiscovering = false;
+            if (!isBackgroundProbe) {
+                foregroundDiscovering = false;
+            }
             releaseMulticastLock();
         }
     }
@@ -276,6 +372,9 @@ public class WatchEndpointResolver {
             }
         }
         isDiscovering = false;
+        if (!isBackgroundProbe) {
+            foregroundDiscovering = false;
+        }
         discoveryListener = null;
         releaseMulticastLock();
     }
@@ -284,7 +383,8 @@ public class WatchEndpointResolver {
         try {
             if (wifiManager != null) {
                 if (multicastLock == null) {
-                    multicastLock = wifiManager.createMulticastLock("DebugPortWatchMdnsLock");
+                    String lockTag = isBackgroundProbe ? "DebugPortWatchProbeMdnsLock" : "DebugPortWatchMdnsLock";
+                    multicastLock = wifiManager.createMulticastLock(lockTag);
                     multicastLock.setReferenceCounted(false);
                 }
                 if (!multicastLock.isHeld()) {
@@ -307,14 +407,18 @@ public class WatchEndpointResolver {
 
     private void enqueueResolve(int expectedSession, NsdServiceInfo serviceInfo) {
         if (expectedSession != sessionId || !isDiscovering || nsdManager == null) return;
-        pendingResolves.offer(serviceInfo);
+        if (matchesOwnServicePrefix(serviceInfo.getServiceName(), lastOwnServicePrefix)) {
+            pendingResolves.addFirst(serviceInfo);
+        } else {
+            pendingResolves.addLast(serviceInfo);
+        }
         drainResolveQueue(expectedSession);
     }
 
     @SuppressWarnings("deprecation")
     private void drainResolveQueue(int expectedSession) {
         if (expectedSession != sessionId || isResolving || !isDiscovering || nsdManager == null) return;
-        NsdServiceInfo next = pendingResolves.poll();
+        NsdServiceInfo next = pendingResolves.pollFirst();
         if (next == null) return;
 
         isResolving = true;
@@ -325,7 +429,7 @@ public class WatchEndpointResolver {
                 drainResolveQueue(expectedSession);
             }
         };
-        mainHandler.postDelayed(watchdog, 4000);
+        mainHandler.postDelayed(watchdog, RESOLVE_WATCHDOG_MS);
 
         try {
             nsdManager.resolveService(next, new NsdManager.ResolveListener() {
@@ -343,7 +447,11 @@ public class WatchEndpointResolver {
                                 && retriedServiceNames.add(svcName)) {
                             mainHandler.postDelayed(() -> {
                                 if (expectedSession != sessionId || !isDiscovering) return;
-                                pendingResolves.offer(next);
+                                if (matchesOwnServicePrefix(svcName, lastOwnServicePrefix)) {
+                                    pendingResolves.addFirst(next);
+                                } else {
+                                    pendingResolves.addLast(next);
+                                }
                                 drainResolveQueue(expectedSession);
                             }, 250);
                         } else {
@@ -374,6 +482,10 @@ public class WatchEndpointResolver {
                         if (expectedSession != sessionId || thisResolveSeq != currentResolveSeq) return;
                         isResolving = false;
                         if (isOwnDevice && port > 0) {
+                            String prefix = extractAdbInstancePrefix(resolvedName);
+                            if (prefix != null) {
+                                lastOwnServicePrefix = prefix;
+                            }
                             String ipv4 = (host instanceof Inet4Address && !host.isLoopbackAddress())
                                     ? host.getHostAddress()
                                     : WatchAdbHelper.getWifiIpv4Address(appContext);
@@ -383,6 +495,7 @@ public class WatchEndpointResolver {
                                 activeServiceName = resolvedName;
                                 lastResolvedIp = displayIp;
                                 lastResolvedPort = port;
+                                lastResolvedAtElapsedMs = SystemClock.elapsedRealtime();
                                 pendingResolves.clear();
                                 retriedServiceNames.clear();
                                 notifyEndpoint(displayIp, port);

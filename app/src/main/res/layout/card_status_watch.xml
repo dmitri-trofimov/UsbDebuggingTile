@@ -65,6 +65,83 @@
                 android:focusable="true" />
         </LinearLayout>
 
+        <!-- Watch Permission / Background Readiness Alert (shown when action needed) -->
+        <View
+            android:id="@+id/dividerWatchPermAlert"
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginHorizontal="18dp"
+            android:background="?attr/colorOutlineVariant"
+            android:visibility="gone" />
+
+        <LinearLayout
+            android:id="@+id/layoutWatchPermAlert"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="18dp"
+            android:paddingVertical="10dp"
+            android:background="?attr/selectableItemBackground"
+            android:clickable="true"
+            android:focusable="true"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/iconWatchPermAlert"
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:src="@drawable/ic_error_outline"
+                app:tint="?attr/colorError"
+                android:contentDescription="@string/desc_watch_readiness_icon" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="10dp">
+
+                <TextView
+                    android:id="@+id/textWatchPermAlertTitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="@string/watch_perm_alert_battery_title"
+                    android:textAppearance="?attr/textAppearanceBodyMedium"
+                    android:fontFamily="sans-serif-bold"
+                    android:textColor="?attr/colorOnSurface" />
+
+                <TextView
+                    android:id="@+id/textWatchPermAlertSub"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:text="@string/watch_perm_alert_battery_sub"
+                    android:textAppearance="?attr/textAppearanceBodySmall"
+                    android:textColor="?attr/colorOnSurfaceVariant" />
+            </LinearLayout>
+
+            <com.google.android.material.card.MaterialCardView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                app:cardCornerRadius="12dp"
+                app:strokeWidth="0dp"
+                app:cardBackgroundColor="?attr/colorErrorContainer">
+
+                <TextView
+                    android:id="@+id/textWatchPermAlertAction"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="4dp"
+                    android:text="@string/watch_perm_alert_action_fix"
+                    android:textAppearance="?attr/textAppearanceLabelSmall"
+                    android:fontFamily="sans-serif-black"
+                    android:textColor="?attr/colorOnErrorContainer" />
+            </com.google.android.material.card.MaterialCardView>
+        </LinearLayout>
+
         <!-- Hairline Divider -->
         <View
             android:layout_width="match_parent"
@@ -90,7 +167,7 @@
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/ic_help_outline"
-                app:tint="@color/wireless_accent"
+                app:tint="@color/watch_accent"
                 android:contentDescription="@string/desc_watch_setup_guide" />
 
             <TextView
@@ -102,13 +179,13 @@
                 android:text="@string/btn_watch_setup_guide"
                 android:textAppearance="?attr/textAppearanceLabelLarge"
                 android:fontFamily="sans-serif-bold"
-                android:textColor="@color/wireless_accent" />
+                android:textColor="@color/watch_accent" />
 
             <ImageView
                 android:layout_width="18dp"
                 android:layout_height="18dp"
                 android:src="@drawable/ic_open_in_new"
-                app:tint="@color/wireless_accent"
+                app:tint="@color/watch_accent"
                 android:contentDescription="@string/desc_watch_setup_guide" />
         </LinearLayout>
 

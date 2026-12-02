@@ -2,21 +2,28 @@ package dev.vibecoder.debugport;
 
 import android.app.Activity;
 import android.content.Intent;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.provider.Settings;
 import android.text.TextUtils;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Button;
 import android.widget.TextView;
 
+import androidx.annotation.DrawableRes;
 import androidx.appcompat.app.AlertDialog;
+import androidx.core.content.ContextCompat;
+import androidx.core.graphics.drawable.DrawableCompat;
 import androidx.core.text.HtmlCompat;
 
 import com.android.billingclient.api.ProductDetails;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.color.MaterialColors;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import java.util.Map;
@@ -46,7 +53,7 @@ public final class DebugPortDialogHelper {
         );
 
         return new MaterialAlertDialogBuilder(activity)
-                .setIcon(R.drawable.ic_qs_wireless_adb)
+                .setIcon(getTintedDialogIcon(activity, R.drawable.ic_tile_wireless))
                 .setTitle("Authorize This Wi-Fi Network")
                 .setMessage(msg)
                 .setPositiveButton("Open Settings", (d, w) -> AdbSettingsHelper.openWirelessDebuggingSettings(activity))
@@ -71,7 +78,7 @@ public final class DebugPortDialogHelper {
         );
 
         return new MaterialAlertDialogBuilder(activity)
-                .setIcon(R.drawable.ic_help_outline)
+                .setIcon(getTintedDialogIcon(activity, R.drawable.ic_help_outline))
                 .setTitle("Why Freeze Auto Blocker?")
                 .setMessage(formattedMessage)
                 .setPositiveButton("Understood", null)
@@ -92,7 +99,7 @@ public final class DebugPortDialogHelper {
         );
 
         return new MaterialAlertDialogBuilder(activity)
-                .setIcon(R.drawable.ic_help_outline)
+                .setIcon(getTintedDialogIcon(activity, R.drawable.ic_help_outline))
                 .setTitle("Why WRITE_SECURE_SETTINGS?")
                 .setMessage(formattedMessage)
                 .setPositiveButton("Understood", null)
@@ -130,7 +137,7 @@ public final class DebugPortDialogHelper {
         );
 
         return new MaterialAlertDialogBuilder(activity)
-                .setIcon(R.drawable.ic_help_outline)
+                .setIcon(getTintedDialogIcon(activity, R.drawable.ic_help_outline))
                 .setTitle("1-Click Setup Script Help")
                 .setMessage(formattedMessage)
                 .setPositiveButton("Understood", null)
@@ -153,11 +160,11 @@ public final class DebugPortDialogHelper {
                 HtmlCompat.FROM_HTML_MODE_LEGACY
         );
 
-        return new MaterialAlertDialogBuilder(activity)
-                .setIcon(R.drawable.ic_help_outline)
+        AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
+                .setIcon(getTintedDialogIcon(activity, R.drawable.ic_help_outline))
                 .setTitle("Session Timeout & ADB Reset")
                 .setMessage(formattedMessage)
-                .setNeutralButton("Copy Command", (d, w) -> {
+                .setNeutralButton("Copy Cmd", (d, w) -> {
                     if (listener != null) {
                         listener.onCopyToClipboard(AdbControlProvider.CMD_ADB_RESET, "ADB reset command copied");
                     }
@@ -169,6 +176,8 @@ public final class DebugPortDialogHelper {
                 })
                 .setPositiveButton("Done", null)
                 .show();
+        configureSingleRowButtons(dialog);
+        return dialog;
     }
 
     public static BottomSheetDialog createPermissionBottomSheet(Activity activity,
@@ -356,7 +365,7 @@ public final class DebugPortDialogHelper {
         if (activity == null || activity.isFinishing() || activity.isDestroyed()) return null;
 
         return new MaterialAlertDialogBuilder(activity)
-                .setIcon(R.drawable.ic_coffee)
+                .setIcon(getTintedDialogIcon(activity, R.drawable.ic_coffee))
                 .setTitle(R.string.support_thank_you_title)
                 .setMessage(R.string.support_thank_you_message)
                 .setPositiveButton(android.R.string.ok, null)
@@ -375,27 +384,27 @@ public final class DebugPortDialogHelper {
                 "<b>3. Install DebugPort Wear &amp; Grant Permission</b><br>" +
                 "<tt>adb -s &lt;watch&gt; install -r wear-debug.apk</tt><br>" +
                 "<tt>" + SetupScriptExporter.CMD_GRANT + "</tt><br><br>" +
-                "<b>4. Optional: Keep Watch Wi-Fi Awake Uninterrupted</b><br>" +
-                "In DebugPort on your watch, set <b>Background Battery → Unrestricted</b> or run:<br>" +
+                "<b>4. Required for Phone QS Tile Keep-Alive:</b><br>" +
+                "In DebugPort on your watch, tap <b>Allow Unrestricted Battery</b> (and <b>Allow Notifications</b>), or run via ADB:<br>" +
                 "<tt>adb -s &lt;watch&gt; shell dumpsys deviceidle whitelist +dev.vibecoder.debugport</tt><br><br>" +
                 "<i>Tip: Keep Watch on Wi-Fi and check \"Always allow on this network\" once on the watch screen.</i>",
                 HtmlCompat.FROM_HTML_MODE_LEGACY
         );
 
         MaterialAlertDialogBuilder builder = new MaterialAlertDialogBuilder(activity)
-                .setIcon(R.drawable.ic_watch)
+                .setIcon(getTintedDialogIcon(activity, R.drawable.ic_watch))
                 .setTitle(R.string.watch_setup_dialog_title)
                 .setMessage(msg)
                 .setPositiveButton("Close", null);
 
         if (listener != null) {
-            builder.setNeutralButton("Copy Grant Cmd", (d, w) ->
+            builder.setNeutralButton("Copy Grant", (d, w) ->
                     listener.onCopyToClipboard(
                             SetupScriptExporter.CMD_GRANT,
                             "Copied: " + SetupScriptExporter.CMD_GRANT
                     )
             );
-            builder.setNegativeButton("Share Cmd", (d, w) ->
+            builder.setNegativeButton("Share", (d, w) ->
                     listener.onShareText(
                             SetupScriptExporter.CMD_GRANT,
                             "Share Watch ADB Grant Command"
@@ -403,6 +412,69 @@ public final class DebugPortDialogHelper {
             );
         }
 
-        return builder.show();
+        AlertDialog dialog = builder.show();
+        configureSingleRowButtons(dialog);
+        return dialog;
+    }
+
+    private static Drawable getTintedDialogIcon(Activity activity, @DrawableRes int iconRes) {
+        Drawable drawable = ContextCompat.getDrawable(activity, iconRes);
+        if (drawable == null) return null;
+        Drawable wrapped = DrawableCompat.wrap(drawable.mutate());
+        int tintColor = MaterialColors.getColor(
+                activity,
+                com.google.android.material.R.attr.colorOnSurface,
+                0xFF1D1B20
+        );
+        DrawableCompat.setTint(wrapped, tintColor);
+        return wrapped;
+    }
+
+    private static void configureSingleRowButtons(AlertDialog dialog) {
+        if (dialog == null) return;
+        Button neutral = dialog.getButton(AlertDialog.BUTTON_NEUTRAL);
+        Button negative = dialog.getButton(AlertDialog.BUTTON_NEGATIVE);
+        Button positive = dialog.getButton(AlertDialog.BUTTON_POSITIVE);
+
+        styleActionButton(neutral, 0);
+        styleActionButton(negative, 4);
+        styleActionButton(positive, 4);
+
+        Button anchor = positive != null ? positive : (negative != null ? negative : neutral);
+        if (anchor != null && anchor.getParent() instanceof ViewGroup) {
+            ViewGroup buttonBar = (ViewGroup) anchor.getParent();
+            int barPaddingH = dpToPx(buttonBar, 8);
+            buttonBar.setPaddingRelative(
+                    barPaddingH,
+                    buttonBar.getPaddingTop(),
+                    barPaddingH,
+                    buttonBar.getPaddingBottom()
+            );
+            buttonBar.requestLayout();
+        }
+    }
+
+    private static void styleActionButton(Button button, int marginStartDp) {
+        if (button == null || button.getVisibility() != View.VISIBLE) return;
+        button.setMinWidth(0);
+        button.setMinimumWidth(0);
+        button.setSingleLine(true);
+        button.setMaxLines(1);
+        button.setEllipsize(TextUtils.TruncateAt.END);
+
+        int padH = dpToPx(button, 10);
+        button.setPaddingRelative(padH, button.getPaddingTop(), padH, button.getPaddingBottom());
+
+        ViewGroup.LayoutParams lp = button.getLayoutParams();
+        if (lp instanceof ViewGroup.MarginLayoutParams) {
+            ViewGroup.MarginLayoutParams mlp = (ViewGroup.MarginLayoutParams) lp;
+            mlp.setMarginStart(dpToPx(button, marginStartDp));
+            mlp.setMarginEnd(0);
+            button.setLayoutParams(mlp);
+        }
+    }
+
+    private static int dpToPx(View view, int dp) {
+        return Math.round(dp * view.getResources().getDisplayMetrics().density);
     }
 }

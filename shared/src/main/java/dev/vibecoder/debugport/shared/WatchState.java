@@ -21,6 +21,8 @@ public final class WatchState {
     public final boolean keepWifiAwakeEnabled;
     public final boolean autoRecoverAdbEnabled;
     public final boolean ignoringBatteryOptimizations;
+    public final boolean notificationPermissionGranted;
+    public final boolean wakeServiceBlocked;
 
     public WatchState(
             boolean permissionGranted,
@@ -44,6 +46,8 @@ public final class WatchState {
                 false,
                 WatchBridgeContract.DEFAULT_AUTO_DISABLE_MINUTES,
                 0L,
+                false,
+                false,
                 false,
                 false,
                 false
@@ -77,6 +81,8 @@ public final class WatchState {
                 autoDisableRemainingMs,
                 false,
                 false,
+                false,
+                false,
                 false
         );
     }
@@ -97,6 +103,44 @@ public final class WatchState {
             boolean autoRecoverAdbEnabled,
             boolean ignoringBatteryOptimizations
     ) {
+        this(
+                permissionGranted,
+                wifiConnected,
+                wirelessAdbEnabled,
+                usbAdbEnabled,
+                wifiIpv4,
+                wifiPort,
+                enableReverted,
+                updatedAtMs,
+                autoDisableEnabled,
+                autoDisableMinutes,
+                autoDisableRemainingMs,
+                keepWifiAwakeEnabled,
+                autoRecoverAdbEnabled,
+                ignoringBatteryOptimizations,
+                false,
+                false
+        );
+    }
+
+    public WatchState(
+            boolean permissionGranted,
+            boolean wifiConnected,
+            boolean wirelessAdbEnabled,
+            boolean usbAdbEnabled,
+            String wifiIpv4,
+            int wifiPort,
+            boolean enableReverted,
+            long updatedAtMs,
+            boolean autoDisableEnabled,
+            int autoDisableMinutes,
+            long autoDisableRemainingMs,
+            boolean keepWifiAwakeEnabled,
+            boolean autoRecoverAdbEnabled,
+            boolean ignoringBatteryOptimizations,
+            boolean notificationPermissionGranted,
+            boolean wakeServiceBlocked
+    ) {
         this.permissionGranted = permissionGranted;
         this.wifiConnected = wifiConnected;
         this.wirelessAdbEnabled = wirelessAdbEnabled;
@@ -113,6 +157,8 @@ public final class WatchState {
         this.keepWifiAwakeEnabled = keepWifiAwakeEnabled;
         this.autoRecoverAdbEnabled = autoRecoverAdbEnabled;
         this.ignoringBatteryOptimizations = ignoringBatteryOptimizations;
+        this.notificationPermissionGranted = notificationPermissionGranted;
+        this.wakeServiceBlocked = wakeServiceBlocked;
     }
 
     public boolean hasEndpoint() {
@@ -160,6 +206,8 @@ public final class WatchState {
                 && keepWifiAwakeEnabled == that.keepWifiAwakeEnabled
                 && autoRecoverAdbEnabled == that.autoRecoverAdbEnabled
                 && ignoringBatteryOptimizations == that.ignoringBatteryOptimizations
+                && notificationPermissionGranted == that.notificationPermissionGranted
+                && wakeServiceBlocked == that.wakeServiceBlocked
                 && Objects.equals(wifiIpv4, that.wifiIpv4);
     }
 
@@ -179,7 +227,9 @@ public final class WatchState {
                 autoDisableRemainingMs,
                 keepWifiAwakeEnabled,
                 autoRecoverAdbEnabled,
-                ignoringBatteryOptimizations
+                ignoringBatteryOptimizations,
+                notificationPermissionGranted,
+                wakeServiceBlocked
         );
     }
 }

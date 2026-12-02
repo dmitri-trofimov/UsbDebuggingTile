@@ -36,6 +36,7 @@ public class WatchSectionController {
         void onWatchRestartAdbRequested(@NonNull WatchBridgeClient.Snapshot snapshot);
         void onWatchRefreshRequested();
         void onWatchSetupGuideRequested();
+        void onWatchFixPermissionsRequested();
         void onWatchAutoDisableChanged(boolean enabled, int timeoutMinutes);
         void onWatchWifiKeepAliveChanged(boolean keepWifiAwake, boolean autoRecoverAdb);
         void onWatchAutoLockHelpRequested();
@@ -66,6 +67,11 @@ public class WatchSectionController {
     private final TextView textWatchConnectionLine;
     private final TextView textWatchReadinessLine;
     private final View btnWatchRefresh;
+    private final View dividerWatchPermAlert;
+    private final View layoutWatchPermAlert;
+    private final TextView textWatchPermAlertTitle;
+    private final TextView textWatchPermAlertSub;
+    private final TextView textWatchPermAlertAction;
     private final View btnWatchSetupGuide;
 
     private final MaterialCardView cardWatchKeepWifiContainer;
@@ -132,6 +138,11 @@ public class WatchSectionController {
         textWatchConnectionLine = root.findViewById(R.id.textWatchConnectionLine);
         textWatchReadinessLine = root.findViewById(R.id.textWatchReadinessLine);
         btnWatchRefresh = root.findViewById(R.id.btnWatchRefresh);
+        dividerWatchPermAlert = root.findViewById(R.id.dividerWatchPermAlert);
+        layoutWatchPermAlert = root.findViewById(R.id.layoutWatchPermAlert);
+        textWatchPermAlertTitle = root.findViewById(R.id.textWatchPermAlertTitle);
+        textWatchPermAlertSub = root.findViewById(R.id.textWatchPermAlertSub);
+        textWatchPermAlertAction = root.findViewById(R.id.textWatchPermAlertAction);
         btnWatchSetupGuide = root.findViewById(R.id.btnWatchSetupGuide);
 
         cardWatchKeepWifiContainer = root.findViewById(R.id.cardWatchKeepWifiContainer);
@@ -194,6 +205,17 @@ public class WatchSectionController {
             btnWatchSetupGuide.setOnClickListener(v -> this.listener.onWatchSetupGuideRequested());
         }
 
+        if (layoutWatchPermAlert != null) {
+            layoutWatchPermAlert.setOnClickListener(v -> {
+                WatchState state = currentSnapshot.watchState;
+                if (state != null && !state.permissionGranted) {
+                    this.listener.onWatchSetupGuideRequested();
+                } else {
+                    this.listener.onWatchFixPermissionsRequested();
+                }
+            });
+        }
+
         if (btnWatchRestart != null) {
             btnWatchRestart.setOnClickListener(v -> this.listener.onWatchRestartAdbRequested(currentSnapshot));
         }
@@ -235,10 +257,10 @@ public class WatchSectionController {
         this.stateReceivedElapsedMs = SystemClock.elapsedRealtime();
         this.expiryRefreshRequested = false;
 
-        int wirelessAccent = ContextCompat.getColor(context, R.color.wireless_accent);
-        int onWirelessAccent = ContextCompat.getColor(context, R.color.on_wireless_accent);
-        int wirelessAccentContainer = ContextCompat.getColor(context, R.color.wireless_accent_container);
-        int onWirelessAccentContainer = ContextCompat.getColor(context, R.color.on_wireless_accent_container);
+        int watchAccent = ContextCompat.getColor(context, R.color.watch_accent);
+        int onWatchAccent = ContextCompat.getColor(context, R.color.on_watch_accent);
+        int watchAccentContainer = ContextCompat.getColor(context, R.color.watch_accent_container);
+        int onWatchAccentContainer = ContextCompat.getColor(context, R.color.on_watch_accent_container);
 
         int colorSecondary = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSecondary, 0);
         int colorSurfaceContainerHigh = MaterialColors.getColor(context, com.google.android.material.R.attr.colorSurfaceContainerHigh, 0);
@@ -251,8 +273,8 @@ public class WatchSectionController {
 
         DebugPortUiUtils.applySwitchAccent(
                 switchWatchHeroAdb,
-                wirelessAccent,
-                onWirelessAccent,
+                watchAccent,
+                onWatchAccent,
                 colorSurfaceContainerHighest,
                 colorOutlineVariant,
                 colorOutline
@@ -270,11 +292,11 @@ public class WatchSectionController {
             switchWatchHeroAdb.setEnabled(isWatchReady);
         }
 
-        final int targetHeroCardBg = isWatchWirelessOn ? wirelessAccentContainer : colorSurfaceContainerHigh;
-        final int targetSquircleBg = isWatchWirelessOn ? wirelessAccent : colorSurfaceContainerHighest;
-        final int targetIconTint = isWatchWirelessOn ? onWirelessAccent : colorOnSurfaceVariant;
-        final int targetTitleColor = isWatchWirelessOn ? onWirelessAccentContainer : colorOnSurface;
-        final int targetSubtitleColor = isWatchWirelessOn ? onWirelessAccentContainer : colorOnSurfaceVariant;
+        final int targetHeroCardBg = isWatchWirelessOn ? watchAccentContainer : colorSurfaceContainerHigh;
+        final int targetSquircleBg = isWatchWirelessOn ? watchAccent : colorSurfaceContainerHighest;
+        final int targetIconTint = isWatchWirelessOn ? onWatchAccent : colorOnSurfaceVariant;
+        final int targetTitleColor = isWatchWirelessOn ? onWatchAccentContainer : colorOnSurface;
+        final int targetSubtitleColor = isWatchWirelessOn ? onWatchAccentContainer : colorOnSurfaceVariant;
 
         if (textWatchHeroSubtitle != null) {
             textWatchHeroSubtitle.setText(resolveHeroSubtitle(snapshot, isWatchWirelessOn));
@@ -293,8 +315,8 @@ public class WatchSectionController {
             targetSubstripTextColor = colorOnSurfaceVariant;
         } else {
             targetSubstripIconRes = R.drawable.ic_check_circle;
-            targetSubstripIconTint = isWatchWirelessOn ? onWirelessAccentContainer : colorSecondary;
-            targetSubstripTextColor = isWatchWirelessOn ? onWirelessAccentContainer : colorOnSurfaceVariant;
+            targetSubstripIconTint = isWatchWirelessOn ? onWatchAccentContainer : colorSecondary;
+            targetSubstripTextColor = isWatchWirelessOn ? onWatchAccentContainer : colorOnSurfaceVariant;
         }
 
         if (iconWatchHeroSubstrip != null) {
@@ -312,10 +334,10 @@ public class WatchSectionController {
         updateKeepWifiUi(
                 snapshot,
                 isWatchWirelessOn,
-                wirelessAccent,
-                onWirelessAccent,
-                wirelessAccentContainer,
-                onWirelessAccentContainer,
+                watchAccent,
+                onWatchAccent,
+                watchAccentContainer,
+                onWatchAccentContainer,
                 colorSecondary,
                 colorOnSecondary,
                 colorSecondaryContainer,
@@ -328,10 +350,10 @@ public class WatchSectionController {
         updateAutoDisableUi(
                 snapshot,
                 isWatchWirelessOn,
-                wirelessAccent,
-                onWirelessAccent,
-                wirelessAccentContainer,
-                onWirelessAccentContainer,
+                watchAccent,
+                onWatchAccent,
+                watchAccentContainer,
+                onWatchAccentContainer,
                 colorSecondary,
                 colorOnSecondary,
                 colorSecondaryContainer,
@@ -404,7 +426,9 @@ public class WatchSectionController {
         }
 
         if (state == null || state.wifiIpv4.trim().isEmpty()) {
-            textWatchEndpoint.setText(R.string.watch_endpoint_waiting_ip);
+            textWatchEndpoint.setText(state != null && state.keepWifiAwakeEnabled
+                    ? R.string.watch_endpoint_waking_wifi
+                    : R.string.watch_endpoint_waiting_ip);
             textWatchEndpointSub.setText(R.string.watch_endpoint_check_wifi);
             return;
         }
@@ -474,6 +498,51 @@ public class WatchSectionController {
                 );
             }
         }
+
+        updateWatchPermAlert(snapshot);
+    }
+
+    private void updateWatchPermAlert(@NonNull WatchBridgeClient.Snapshot snapshot) {
+        if (layoutWatchPermAlert == null || dividerWatchPermAlert == null) return;
+        WatchState state = snapshot.watchState;
+        if (!snapshot.anyWatchConnected || !snapshot.watchAppInstalled || state == null) {
+            dividerWatchPermAlert.setVisibility(View.GONE);
+            layoutWatchPermAlert.setVisibility(View.GONE);
+            return;
+        }
+
+        if (!state.permissionGranted) {
+            setWatchPermAlert(
+                    R.string.watch_perm_alert_adb_title,
+                    R.string.watch_perm_alert_adb_sub,
+                    R.string.watch_perm_alert_action_guide
+            );
+        } else if (!state.ignoringBatteryOptimizations || state.wakeServiceBlocked) {
+            setWatchPermAlert(
+                    state.wakeServiceBlocked
+                            ? R.string.watch_perm_alert_battery_blocked_title
+                            : R.string.watch_perm_alert_battery_title,
+                    R.string.watch_perm_alert_battery_sub,
+                    R.string.watch_perm_alert_action_fix
+            );
+        } else if (!state.notificationPermissionGranted) {
+            setWatchPermAlert(
+                    R.string.watch_perm_alert_notif_title,
+                    R.string.watch_perm_alert_notif_sub,
+                    R.string.watch_perm_alert_action_fix
+            );
+        } else {
+            dividerWatchPermAlert.setVisibility(View.GONE);
+            layoutWatchPermAlert.setVisibility(View.GONE);
+        }
+    }
+
+    private void setWatchPermAlert(int titleRes, int subRes, int actionRes) {
+        if (textWatchPermAlertTitle != null) textWatchPermAlertTitle.setText(titleRes);
+        if (textWatchPermAlertSub != null) textWatchPermAlertSub.setText(subRes);
+        if (textWatchPermAlertAction != null) textWatchPermAlertAction.setText(actionRes);
+        dividerWatchPermAlert.setVisibility(View.VISIBLE);
+        layoutWatchPermAlert.setVisibility(View.VISIBLE);
     }
 
     private void animateHeroColors(
@@ -787,7 +856,7 @@ public class WatchSectionController {
         if (textWatchAutoDisableStatus == null) return;
 
         int colorOnSurfaceVariant = MaterialColors.getColor(context, com.google.android.material.R.attr.colorOnSurfaceVariant, 0);
-        int wirelessAccent = ContextCompat.getColor(context, R.color.wireless_accent);
+        int watchAccent = ContextCompat.getColor(context, R.color.watch_accent);
         int colorError = MaterialColors.getColor(context, com.google.android.material.R.attr.colorError, 0);
 
         WatchState state = currentSnapshot.watchState;
@@ -823,7 +892,7 @@ public class WatchSectionController {
             textWatchAutoDisableStatus.setText(context.getString(
                     R.string.session_auto_lock_active_countdown,
                     AutoLockUtils.formatRemainingTime(remainingSeconds)));
-            textWatchAutoDisableStatus.setTextColor(remainingSeconds <= 60 ? colorError : wirelessAccent);
+            textWatchAutoDisableStatus.setTextColor(remainingSeconds <= 60 ? colorError : watchAccent);
         } else {
             textWatchAutoDisableStatus.setText(R.string.session_auto_lock_ended_disabling);
             textWatchAutoDisableStatus.setTextColor(colorError);

@@ -13,4 +13,10 @@
     <color name="on_wireless_accent">#FFFFFF</color>
     <color name="wireless_accent_container">#EADDFF</color>
     <color name="on_wireless_accent_container">#21005D</color>
+
+    <!-- Watch Companion Emerald-Jade -->
+    <color name="watch_accent">#1B6B51</color>
+    <color name="on_watch_accent">#FFFFFF</color>
+    <color name="watch_accent_container">#A6F2D1</color>
+    <color name="on_watch_accent_container">#002116</color>
 </resources>

@@ -3,6 +3,7 @@ package dev.vibecoder.debugport.wear;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.util.Log;
 
 import androidx.annotation.Nullable;
@@ -17,11 +18,13 @@ public final class WatchAdbCycleHelper {
     private static final long RESTART_OFF_DELAY_MS = 400L;
     private static final long ENABLE_VERIFY_DELAY_MS = 700L;
     private static final long ENDPOINT_PROBE_TIMEOUT_MS = 6000L;
+    private static final long CYCLE_WAKE_LOCK_TIMEOUT_MS = 5000L;
 
     private static volatile Handler mainHandler;
     private static volatile boolean restarting = false;
     private static Runnable pendingReEnableRunnable;
     private static Runnable pendingVerifyRunnable;
+    private static PowerManager.WakeLock cycleWakeLock;
 
     private static Handler getMainHandler() {
         if (mainHandler == null) {
@@ -47,6 +50,32 @@ public final class WatchAdbCycleHelper {
             getMainHandler().removeCallbacks(pendingVerifyRunnable);
             pendingVerifyRunnable = null;
         }
+        releaseCycleWakeLock();
+    }
+
+    private static void acquireCycleWakeLock(Context appContext) {
+        try {
+            if (cycleWakeLock == null) {
+                PowerManager pm = (PowerManager) appContext.getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    cycleWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "DebugPort:WatchAdbCycle");
+                    cycleWakeLock.setReferenceCounted(false);
+                }
+            }
+            if (cycleWakeLock != null && !cycleWakeLock.isHeld()) {
+                cycleWakeLock.acquire(CYCLE_WAKE_LOCK_TIMEOUT_MS);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static void releaseCycleWakeLock() {
+        try {
+            if (cycleWakeLock != null && cycleWakeLock.isHeld()) {
+                cycleWakeLock.release();
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     public static synchronized boolean restartWirelessAdb(
@@ -64,6 +93,7 @@ public final class WatchAdbCycleHelper {
 
         final Context appContext = context.getApplicationContext();
         restarting = true;
+        acquireCycleWakeLock(appContext);
         WatchEndpointResolver.stopActiveProbe();
         WatchEndpointResolver.clearCache();
 
@@ -72,6 +102,7 @@ public final class WatchAdbCycleHelper {
         } catch (Exception e) {
             Log.w(TAG, "Failed to turn off adb_wifi_enabled during restart", e);
             restarting = false;
+            releaseCycleWakeLock();
             WatchStateSyncHelper.syncStateToPhone(appContext, false, preferredNodeId);
             return false;
         }
@@ -105,6 +136,7 @@ public final class WatchAdbCycleHelper {
             Log.w(TAG, "Failed to re-enable adb_wifi_enabled during restart", e);
         } finally {
             restarting = false;
+            releaseCycleWakeLock();
         }
 
         if (!reEnableSucceeded) {
@@ -136,11 +168,7 @@ public final class WatchAdbCycleHelper {
         WatchWifiWakeService.syncServiceState(appContext);
         WatchStateSyncHelper.syncStateToPhone(appContext, false, preferredNodeId);
 
-        WatchEndpointResolver.probeOnce(
-                appContext,
-                ENDPOINT_PROBE_TIMEOUT_MS,
-                (ip, port) -> WatchStateSyncHelper.syncStateToPhone(appContext, false, preferredNodeId)
-        );
+        WatchWifiWakeManager.probeAndRecoverIfNeeded(appContext, preferredNodeId);
 
         synchronized (WatchAdbCycleHelper.class) {
             pendingVerifyRunnable = () -> {

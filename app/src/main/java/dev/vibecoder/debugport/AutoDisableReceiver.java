@@ -49,6 +49,35 @@ public class AutoDisableReceiver extends BroadcastReceiver {
             return;
         }
 
+        if (WirelessAutoDisableManager.ACTION_WIFI_MANUAL_DISABLE.equals(action)) {
+            Log.i(TAG, "Wireless manual disable action received from keep-alive notification!");
+            WirelessAutoDisableManager.cancelEnableVerification();
+            WirelessAdbCycleHelper.cancelRestart();
+            WirelessKeepAliveManager.onExplicitDisable(context);
+            WirelessAutoDisableManager.cancelTimeout(context);
+            WirelessEndpointResolver.clearCache();
+            if (AdbSettingsHelper.hasSecureSettingsPermission(context)) {
+                try {
+                    AdbSettingsHelper.setWirelessAdbEnabled(context, false);
+                } catch (SecurityException e) {
+                    Log.e(TAG, "SecurityException while disabling Wireless ADB from notification", e);
+                    WirelessAutoDisableManager.showPermissionMissingNotification(
+                            context,
+                            "Permission Needed to Turn Off",
+                            "Tap to open DebugPort and grant WRITE_SECURE_SETTINGS."
+                    );
+                }
+            } else {
+                WirelessAutoDisableManager.showPermissionMissingNotification(
+                        context,
+                        "Permission Needed to Turn Off",
+                        "Tap to open DebugPort and grant WRITE_SECURE_SETTINGS."
+                );
+            }
+            WirelessKeepAliveService.syncServiceState(context);
+            return;
+        }
+
         if (WirelessAutoDisableManager.ACTION_WIFI_RE_ENABLE.equals(action)) {
             Log.i(TAG, "Wireless re-enable action received from notification!");
 
@@ -68,8 +97,12 @@ public class AutoDisableReceiver extends BroadcastReceiver {
 
             try {
                 WirelessAutoDisableManager.cancelEnableVerification();
+                WirelessAdbCycleHelper.cancelRestart();
                 AdbSettingsHelper.setWirelessAdbEnabled(context, true);
+                WirelessKeepAliveManager.onWirelessAdbIntendedOn(context);
                 WirelessAutoDisableManager.updateAutoDisableState(context, true);
+                WirelessKeepAliveService.syncServiceState(context);
+                WirelessKeepAliveManager.probeAndRecoverIfNeeded(context);
                 WirelessAutoDisableManager.cancelNotification(context);
                 Log.i(TAG, "SUCCESS: Wireless Debugging re-enabled from notification action!");
 

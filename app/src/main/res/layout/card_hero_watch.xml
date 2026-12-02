@@ -42,7 +42,7 @@
                     android:layout_width="24dp"
                     android:layout_height="24dp"
                     android:layout_gravity="center"
-                    android:src="@drawable/ic_qs_watch_adb"
+                    android:src="@drawable/ic_tile_watch"
                     app:tint="?attr/colorOnSurfaceVariant"
                     android:contentDescription="@string/desc_watch_adb_state_icon" />
             </com.google.android.material.card.MaterialCardView>

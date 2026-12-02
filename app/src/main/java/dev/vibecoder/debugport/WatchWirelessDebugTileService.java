@@ -134,8 +134,12 @@ public class WatchWirelessDebugTileService extends TileService {
         latestSnapshot = snapshot;
 
         if (!snapshot.anyWatchConnected) {
-            watchBridgeClient.refresh();
-            updateTileState();
+            pendingWatchEnableAtMs = SystemClock.elapsedRealtime();
+            watchBridgeClient.toggleWatchWirelessAdb(() -> {
+                pendingWatchEnableAtMs = 0L;
+                watchBridgeClient.refresh();
+                updateTileState();
+            });
             return;
         }
 
@@ -147,8 +151,12 @@ public class WatchWirelessDebugTileService extends TileService {
 
         WatchState state = snapshot.watchState;
         if (state == null) {
-            watchBridgeClient.refresh();
-            updateTileState();
+            pendingWatchEnableAtMs = SystemClock.elapsedRealtime();
+            watchBridgeClient.toggleWatchWirelessAdb(() -> {
+                pendingWatchEnableAtMs = 0L;
+                watchBridgeClient.refresh();
+                updateTileState();
+            });
             return;
         }
 

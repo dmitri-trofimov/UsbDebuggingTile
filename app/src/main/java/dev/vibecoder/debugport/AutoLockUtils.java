@@ -64,6 +64,38 @@ public final class AutoLockUtils {
     }
 
     /**
+     * Calculates remaining milliseconds from an elapsed realtime deadline.
+     * Returns:
+     *   > 0 : active countdown milliseconds
+     *   == 0: countdown has expired
+     *   < 0 : invalid or clock jump exceeded
+     */
+    public static long calculateRemainingMillis(long triggerElapsedRealtime, long maxValidMillis) {
+        return calculateRemainingMillis(triggerElapsedRealtime, SystemClock.elapsedRealtime(), maxValidMillis);
+    }
+
+    /**
+     * Calculates remaining milliseconds from an explicit elapsed realtime deadline and current time.
+     */
+    public static long calculateRemainingMillis(long triggerElapsedRealtime, long nowElapsedRealtime, long maxValidMillis) {
+        if (triggerElapsedRealtime <= 0) return -1L;
+        long diff = triggerElapsedRealtime - nowElapsedRealtime;
+        if (diff > maxValidMillis) {
+            return -1L;
+        }
+        return Math.max(0L, diff);
+    }
+
+    /**
+     * Converts remaining milliseconds to ceiling seconds while preserving negative/zero sentinels.
+     */
+    public static int millisToCeilSeconds(long remainingMillis) {
+        if (remainingMillis < 0L) return -1;
+        if (remainingMillis == 0L) return 0;
+        return (int) ((remainingMillis + 999L) / 1000L);
+    }
+
+    /**
      * Calculates remaining seconds from an elapsed realtime deadline with ceiling division.
      * Returns:
      *   > 0 : active countdown seconds
@@ -78,13 +110,7 @@ public final class AutoLockUtils {
      * Calculates remaining seconds from an explicit elapsed realtime deadline and current time.
      */
     public static int calculateRemainingSeconds(long triggerElapsedRealtime, long nowElapsedRealtime, long maxValidMillis) {
-        if (triggerElapsedRealtime <= 0) return -1;
-        long diff = triggerElapsedRealtime - nowElapsedRealtime;
-        if (diff > maxValidMillis) {
-            return -1;
-        }
-        if (diff <= 0) return 0;
-        return (int) ((diff + 999L) / 1000L);
+        return millisToCeilSeconds(calculateRemainingMillis(triggerElapsedRealtime, nowElapsedRealtime, maxValidMillis));
     }
 
     /**

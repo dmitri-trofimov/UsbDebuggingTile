@@ -59,6 +59,16 @@ public class WirelessSectionController {
     private final View btnWirelessShare;
     private final View btnWirelessPairSettings;
 
+    private final MaterialCardView cardWirelessKeepAliveContainer;
+    private final MaterialCardView cardIconWirelessKeepAlive;
+    private final ImageView iconWirelessKeepAlive;
+    private final View layoutWirelessKeepAliveHeader;
+    private final MaterialSwitch switchWirelessKeepAlive;
+    private final View layoutWirelessKeepAliveDetails;
+    private final View layoutWirelessAutoRecoverRow;
+    private final MaterialSwitch switchWirelessAutoRecover;
+    private final TextView textWirelessKeepAliveStatus;
+
     private final MaterialCardView cardWirelessAutoDisableContainer;
     private final MaterialCardView cardIconWirelessAutoDisable;
     private final ImageView iconWirelessAutoDisable;
@@ -83,6 +93,11 @@ public class WirelessSectionController {
     private int currentSubtitleColor;
     private int currentSubstripIconTint;
     private int currentSubstripTextColor;
+
+    private Boolean lastWirelessKeepAliveState = null;
+    private ValueAnimator wirelessKeepAliveColorAnimator = null;
+    private int currentWirelessKeepAliveIconBg;
+    private int currentWirelessKeepAliveIconTint;
 
     private Boolean lastWirelessAutoDisableState = null;
     private ValueAnimator wirelessAutoDisableColorAnimator = null;
@@ -110,6 +125,16 @@ public class WirelessSectionController {
         btnWirelessShare = root.findViewById(R.id.btnWirelessShare);
         btnWirelessPairSettings = root.findViewById(R.id.btnWirelessPairSettings);
 
+        cardWirelessKeepAliveContainer = root.findViewById(R.id.cardWirelessKeepAliveContainer);
+        cardIconWirelessKeepAlive = root.findViewById(R.id.cardIconWirelessKeepAlive);
+        iconWirelessKeepAlive = root.findViewById(R.id.iconWirelessKeepAlive);
+        layoutWirelessKeepAliveHeader = root.findViewById(R.id.layoutWirelessKeepAliveHeader);
+        switchWirelessKeepAlive = root.findViewById(R.id.switchWirelessKeepAlive);
+        layoutWirelessKeepAliveDetails = root.findViewById(R.id.layoutWirelessKeepAliveDetails);
+        layoutWirelessAutoRecoverRow = root.findViewById(R.id.layoutWirelessAutoRecoverRow);
+        switchWirelessAutoRecover = root.findViewById(R.id.switchWirelessAutoRecover);
+        textWirelessKeepAliveStatus = root.findViewById(R.id.textWirelessKeepAliveStatus);
+
         cardWirelessAutoDisableContainer = root.findViewById(R.id.cardWirelessAutoDisableContainer);
         cardIconWirelessAutoDisable = root.findViewById(R.id.cardIconWirelessAutoDisable);
         iconWirelessAutoDisable = root.findViewById(R.id.iconWirelessAutoDisable);
@@ -136,6 +161,21 @@ public class WirelessSectionController {
             });
         }
 
+        if (cardWirelessKeepAliveContainer != null) {
+            cardWirelessKeepAliveContainer.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override
+                public void onViewAttachedToWindow(@NonNull View v) {}
+
+                @Override
+                public void onViewDetachedFromWindow(@NonNull View v) {
+                    if (wirelessKeepAliveColorAnimator != null) {
+                        wirelessKeepAliveColorAnimator.cancel();
+                        wirelessKeepAliveColorAnimator = null;
+                    }
+                }
+            });
+        }
+
         if (cardWirelessAutoDisableContainer != null) {
             cardWirelessAutoDisableContainer.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
                 @Override
@@ -156,7 +196,25 @@ public class WirelessSectionController {
 
     private void setupListeners(View root) {
         if (switchWirelessHeroAdb != null) switchWirelessHeroAdb.setThumbIconDrawable(null);
+        if (switchWirelessKeepAlive != null) switchWirelessKeepAlive.setThumbIconDrawable(null);
+        if (switchWirelessAutoRecover != null) switchWirelessAutoRecover.setThumbIconDrawable(null);
         if (switchWirelessAutoDisable != null) switchWirelessAutoDisable.setThumbIconDrawable(null);
+
+        if (layoutWirelessKeepAliveHeader != null) {
+            layoutWirelessKeepAliveHeader.setOnClickListener(v -> {
+                if (switchWirelessKeepAlive != null && switchWirelessKeepAlive.isEnabled()) {
+                    switchWirelessKeepAlive.toggle();
+                }
+            });
+        }
+
+        if (layoutWirelessAutoRecoverRow != null) {
+            layoutWirelessAutoRecoverRow.setOnClickListener(v -> {
+                if (switchWirelessAutoRecover != null && switchWirelessAutoRecover.isEnabled()) {
+                    switchWirelessAutoRecover.toggle();
+                }
+            });
+        }
 
         if (cardWirelessHero != null) {
             cardWirelessHero.setOnClickListener(v -> {
@@ -305,6 +363,7 @@ public class WirelessSectionController {
             }
             if (layoutWirelessHeroSubstrip != null) layoutWirelessHeroSubstrip.setVisibility(View.GONE);
             if (cardWirelessEndpoint != null) cardWirelessEndpoint.setVisibility(View.GONE);
+            if (cardWirelessKeepAliveContainer != null) cardWirelessKeepAliveContainer.setVisibility(View.GONE);
             if (cardWirelessAutoDisableContainer != null) cardWirelessAutoDisableContainer.setVisibility(View.GONE);
             return;
         }
@@ -443,6 +502,9 @@ public class WirelessSectionController {
         int subContainer = isWirelessOn ? wirelessAccentContainer : colorSecondaryContainer;
         int subOnContainer = isWirelessOn ? onWirelessAccentContainer : colorOnSecondaryContainer;
 
+        updateKeepAliveUi(isWirelessOn, wirelessAccent, subAccent, subOnAccent, subContainer, subOnContainer,
+                colorSurfaceContainerHighest, colorOnSurfaceVariant, colorOutlineVariant, colorOutline, colorError);
+
         updateAutoDisableUi(subAccent, subOnAccent, subContainer, subOnContainer,
                 colorSurfaceContainerHighest, colorOnSurfaceVariant, colorOutlineVariant, colorOutline);
     }
@@ -485,6 +547,119 @@ public class WirelessSectionController {
         } else {
             textWirelessEndpoint.setText(context.getString(R.string.wireless_endpoint_resolving_port, ip));
             textWirelessEndpointSub.setText(R.string.wireless_endpoint_discovering_port);
+        }
+    }
+
+    private void updateKeepAliveUi(boolean isWirelessOn, int wirelessAccent,
+                                   int accent, int onAccent, int accentContainer, int onAccentContainer,
+                                   int colorSurfaceContainerHighest, int colorOnSurfaceVariant,
+                                   int colorOutlineVariant, int colorOutline, int colorError) {
+        if (switchWirelessKeepAlive == null) return;
+
+        boolean isKeepAliveOn = WirelessKeepAliveManager.isKeepAliveEnabled(context);
+        boolean isAutoRecoverOn = WirelessKeepAliveManager.isAutoRecoverEnabled(context);
+
+        DebugPortUiUtils.applySwitchAccent(switchWirelessKeepAlive, accent, onAccent,
+                colorSurfaceContainerHighest, colorOutlineVariant, colorOutline);
+        DebugPortUiUtils.applySwitchAccent(switchWirelessAutoRecover, accent, onAccent,
+                colorSurfaceContainerHighest, colorOutlineVariant, colorOutline);
+
+        switchWirelessKeepAlive.setOnCheckedChangeListener(null);
+        switchWirelessKeepAlive.setChecked(isKeepAliveOn);
+        switchWirelessKeepAlive.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            WirelessKeepAliveManager.setKeepAliveEnabled(context, isChecked);
+            if (isChecked && listener != null) {
+                listener.onRequestNotificationPermission();
+            }
+            if (listener != null) {
+                listener.onStateChanged();
+            }
+        });
+
+        if (switchWirelessAutoRecover != null) {
+            switchWirelessAutoRecover.setEnabled(isKeepAliveOn);
+            switchWirelessAutoRecover.setOnCheckedChangeListener(null);
+            switchWirelessAutoRecover.setChecked(isAutoRecoverOn);
+            switchWirelessAutoRecover.setOnCheckedChangeListener((buttonView, isChecked) -> {
+                WirelessKeepAliveManager.setAutoRecoverEnabled(context, isChecked);
+                if (listener != null) {
+                    listener.onStateChanged();
+                }
+            });
+        }
+
+        final int targetIconBg = isKeepAliveOn ? accentContainer : colorSurfaceContainerHighest;
+        final int targetIconTint = isKeepAliveOn ? onAccentContainer : colorOnSurfaceVariant;
+
+        if (lastWirelessKeepAliveState == null) {
+            if (layoutWirelessKeepAliveDetails != null) {
+                layoutWirelessKeepAliveDetails.setVisibility(isKeepAliveOn ? View.VISIBLE : View.GONE);
+            }
+            if (cardIconWirelessKeepAlive != null) cardIconWirelessKeepAlive.setCardBackgroundColor(targetIconBg);
+            if (iconWirelessKeepAlive != null) iconWirelessKeepAlive.setColorFilter(targetIconTint);
+            currentWirelessKeepAliveIconBg = targetIconBg;
+            currentWirelessKeepAliveIconTint = targetIconTint;
+            lastWirelessKeepAliveState = isKeepAliveOn;
+        } else if (lastWirelessKeepAliveState != isKeepAliveOn) {
+            if (cardWirelessKeepAliveContainer != null && cardWirelessKeepAliveContainer.getParent() instanceof ViewGroup) {
+                AutoTransition transition = new AutoTransition();
+                transition.setOrdering(AutoTransition.ORDERING_TOGETHER);
+                transition.setDuration(250);
+                transition.setInterpolator(new FastOutSlowInInterpolator());
+                TransitionManager.beginDelayedTransition((ViewGroup) cardWirelessKeepAliveContainer.getParent(), transition);
+            }
+            if (layoutWirelessKeepAliveDetails != null) {
+                layoutWirelessKeepAliveDetails.setVisibility(isKeepAliveOn ? View.VISIBLE : View.GONE);
+            }
+            if (wirelessKeepAliveColorAnimator != null) {
+                wirelessKeepAliveColorAnimator.cancel();
+            }
+            final int fromBg = currentWirelessKeepAliveIconBg;
+            final int fromTint = currentWirelessKeepAliveIconTint;
+            final ArgbEvaluator evaluator = new ArgbEvaluator();
+            wirelessKeepAliveColorAnimator = ValueAnimator.ofFloat(0f, 1f);
+            wirelessKeepAliveColorAnimator.setDuration(250);
+            wirelessKeepAliveColorAnimator.setInterpolator(new FastOutSlowInInterpolator());
+            wirelessKeepAliveColorAnimator.addUpdateListener(anim -> {
+                float frac = anim.getAnimatedFraction();
+                currentWirelessKeepAliveIconBg = (int) evaluator.evaluate(frac, fromBg, targetIconBg);
+                currentWirelessKeepAliveIconTint = (int) evaluator.evaluate(frac, fromTint, targetIconTint);
+                if (cardIconWirelessKeepAlive != null) cardIconWirelessKeepAlive.setCardBackgroundColor(currentWirelessKeepAliveIconBg);
+                if (iconWirelessKeepAlive != null) iconWirelessKeepAlive.setColorFilter(currentWirelessKeepAliveIconTint);
+            });
+            wirelessKeepAliveColorAnimator.addListener(new AnimatorListenerAdapter() {
+                @Override
+                public void onAnimationEnd(Animator animation) {
+                    wirelessKeepAliveColorAnimator = null;
+                }
+            });
+            wirelessKeepAliveColorAnimator.start();
+            lastWirelessKeepAliveState = isKeepAliveOn;
+        } else if (wirelessKeepAliveColorAnimator == null) {
+            if (cardIconWirelessKeepAlive != null) cardIconWirelessKeepAlive.setCardBackgroundColor(targetIconBg);
+            if (iconWirelessKeepAlive != null) iconWirelessKeepAlive.setColorFilter(targetIconTint);
+            currentWirelessKeepAliveIconBg = targetIconBg;
+            currentWirelessKeepAliveIconTint = targetIconTint;
+        }
+
+        if (textWirelessKeepAliveStatus != null) {
+            boolean unrestricted = WirelessKeepAliveManager.isIgnoringBatteryOptimizations(context);
+            if (isWirelessOn && isKeepAliveOn) {
+                if (WirelessKeepAliveService.isFgsStartBlocked()) {
+                    textWirelessKeepAliveStatus.setText(R.string.wireless_keep_alive_status_blocked);
+                    textWirelessKeepAliveStatus.setTextColor(colorError);
+                } else {
+                    textWirelessKeepAliveStatus.setText(unrestricted
+                            ? R.string.wireless_keep_alive_status_active
+                            : R.string.wireless_keep_alive_status_active_battery_hint);
+                    textWirelessKeepAliveStatus.setTextColor(unrestricted ? wirelessAccent : colorOnSurfaceVariant);
+                }
+            } else {
+                textWirelessKeepAliveStatus.setText(unrestricted
+                        ? R.string.wireless_keep_alive_status_armed
+                        : R.string.wireless_keep_alive_status_armed_battery_hint);
+                textWirelessKeepAliveStatus.setTextColor(colorOnSurfaceVariant);
+            }
         }
     }
 

@@ -1,11 +1,17 @@
 package dev.vibecoder.debugport.wear;
 
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
 import android.content.Context;
+import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
+import androidx.core.app.NotificationCompat;
 
 import com.google.android.gms.wearable.MessageEvent;
 import com.google.android.gms.wearable.WearableListenerService;
@@ -16,13 +22,17 @@ import dev.vibecoder.debugport.shared.WatchBridgeContract;
 
 /**
  * Background Wearable Data Layer receiver on the watch that responds to
- * status requests and Wireless Debugging toggle commands from the paired phone.
+ * status requests, permission prompts, and Wireless Debugging toggle commands from the paired phone.
  */
 public class WatchDataLayerListenerService extends WearableListenerService {
 
     private static final String TAG = "WatchDataListenerSvc";
     private static final long ENABLE_VERIFY_DELAY_MS = 700L;
-    private static final long ENDPOINT_PROBE_TIMEOUT_MS = 6000L;
+    private static final long STATUS_STALE_REPROBE_MS = 60_000L;
+
+    public static final String CHANNEL_ID_SETUP = "channel_watch_setup_prompts";
+    public static final int NOTIFICATION_ID_SETUP = 3002;
+    private static final int REQ_CODE_SETUP_PROMPT = 404;
 
     private static final Handler mainHandler = new Handler(Looper.getMainLooper());
     private static Runnable pendingVerifyRunnable;
@@ -36,20 +46,21 @@ public class WatchDataLayerListenerService extends WearableListenerService {
             WatchStateSyncHelper.syncStateToPhone(this, false, sourceNodeId);
             if (WatchAdbHelper.isWirelessAdbEnabled(this)
                     && WatchAdbHelper.isWifiConnected(this)
-                    && WatchEndpointResolver.getCachedPort() <= 0) {
-                final Context appContext = getApplicationContext();
-                WatchEndpointResolver.probeOnce(
-                        appContext,
-                        ENDPOINT_PROBE_TIMEOUT_MS,
-                        (ip, port) -> WatchStateSyncHelper.syncStateToPhone(appContext, false, sourceNodeId)
-                );
+                    && !WatchAdbCycleHelper.isRestarting()
+                    && !WatchWifiWakeManager.isPendingWifiEnable()) {
+                long ageMs = SystemClock.elapsedRealtime() - WatchEndpointResolver.getLastResolvedAtElapsedMs();
+                if (WatchEndpointResolver.getCachedPort() <= 0 || ageMs >= STATUS_STALE_REPROBE_MS) {
+                    WatchWifiWakeManager.probeAndRecoverIfNeeded(getApplicationContext(), sourceNodeId);
+                }
             }
             return;
         }
 
         if (WatchBridgeContract.PATH_TOGGLE_WIRELESS_ADB.equals(path)) {
-            boolean targetState = !WatchAdbHelper.isWirelessAdbEnabled(this);
-            applyWirelessAdbState(targetState, sourceNodeId);
+            boolean currentlyActive = WatchAdbHelper.isWirelessAdbEnabled(this)
+                    || WatchAdbCycleHelper.isRestarting()
+                    || WatchWifiWakeManager.isPendingWifiEnable();
+            applyWirelessAdbState(!currentlyActive, sourceNodeId);
             return;
         }
 
@@ -76,9 +87,66 @@ public class WatchDataLayerListenerService extends WearableListenerService {
         }
 
         if (WatchBridgeContract.PATH_RESTART_WIRELESS_ADB.equals(path)) {
+            WatchWifiWakeManager.resetProbeRecoveryCounter();
             if (!WatchAdbCycleHelper.restartWirelessAdb(this, sourceNodeId, null)) {
                 WatchStateSyncHelper.syncStateToPhone(this, false, sourceNodeId);
             }
+            return;
+        }
+
+        if (WatchBridgeContract.PATH_REQUEST_PERMISSIONS.equals(path)) {
+            handleRequestPermissions(sourceNodeId);
+        }
+    }
+
+    private void handleRequestPermissions(String sourceNodeId) {
+        Intent intent = new Intent(this, WearMainActivity.class);
+        intent.putExtra(WearMainActivity.EXTRA_REQUEST_MISSING_PERMS, true);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+
+        postSetupPromptNotification(intent);
+
+        try {
+            startActivity(intent);
+        } catch (Exception e) {
+            Log.i(TAG, "Background activity launch blocked; setup notification posted instead", e);
+        }
+
+        WatchStateSyncHelper.syncStateToPhone(this, false, sourceNodeId);
+    }
+
+    private void postSetupPromptNotification(Intent openIntent) {
+        try {
+            NotificationManager nm = getSystemService(NotificationManager.class);
+            if (nm == null) return;
+
+            NotificationChannel channel = new NotificationChannel(
+                    CHANNEL_ID_SETUP,
+                    getString(R.string.wear_notif_setup_channel_name),
+                    NotificationManager.IMPORTANCE_HIGH
+            );
+            channel.setDescription(getString(R.string.wear_notif_setup_body));
+            nm.createNotificationChannel(channel);
+
+            PendingIntent pendingOpen = PendingIntent.getActivity(
+                    this,
+                    REQ_CODE_SETUP_PROMPT,
+                    openIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE
+            );
+
+            NotificationCompat.Builder builder = new NotificationCompat.Builder(this, CHANNEL_ID_SETUP)
+                    .setSmallIcon(R.drawable.ic_qs_wireless_adb)
+                    .setContentTitle(getString(R.string.wear_notif_setup_title))
+                    .setContentText(getString(R.string.wear_notif_setup_body))
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_RECOMMENDATION)
+                    .setContentIntent(pendingOpen)
+                    .setAutoCancel(true);
+
+            nm.notify(NOTIFICATION_ID_SETUP, builder.build());
+        } catch (Exception e) {
+            Log.w(TAG, "Unable to post setup prompt notification", e);
         }
     }
 
@@ -120,12 +188,18 @@ public class WatchDataLayerListenerService extends WearableListenerService {
 
         cancelPendingVerify();
         WatchAdbCycleHelper.cancelRestart();
+        WatchWifiWakeManager.cancelPendingWifiEnable();
+
         if (!targetState) {
             WatchEndpointResolver.stopActiveProbe();
             WatchEndpointResolver.clearCache();
             WatchWifiWakeManager.onExplicitDisable(this);
             WatchWifiWakeService.syncServiceState(this);
             WatchAutoDisableManager.cancelTimeout(this);
+        } else if (!WatchAdbHelper.isWifiConnected(this) && WatchWifiWakeManager.isKeepWifiAwakeEnabled(this)) {
+            WatchWifiWakeManager.beginPendingWifiEnable(getApplicationContext(), sourceNodeId, null);
+            WatchStateSyncHelper.syncStateToPhone(this, false, sourceNodeId);
+            return;
         }
 
         try {
@@ -146,6 +220,7 @@ public class WatchDataLayerListenerService extends WearableListenerService {
         );
         final Context appContext = getApplicationContext();
         if (targetState && !immediateReverted) {
+            WatchWifiWakeManager.resetProbeRecoveryCounter();
             WatchWifiWakeManager.onWirelessAdbIntendedOn(appContext);
             WatchWifiWakeService.syncServiceState(appContext);
             WatchAutoDisableManager.updateAutoDisableState(appContext, true);
@@ -155,11 +230,7 @@ public class WatchDataLayerListenerService extends WearableListenerService {
         if (targetState && !immediateReverted) {
             if (WatchAdbHelper.isWifiConnected(appContext)
                     || !WatchWifiWakeManager.isKeepWifiAwakeEnabled(appContext)) {
-                WatchEndpointResolver.probeOnce(
-                        appContext,
-                        ENDPOINT_PROBE_TIMEOUT_MS,
-                        (ip, port) -> WatchStateSyncHelper.syncStateToPhone(appContext, false, sourceNodeId)
-                );
+                WatchWifiWakeManager.probeAndRecoverIfNeeded(appContext, sourceNodeId);
             }
             synchronized (WatchDataLayerListenerService.class) {
                 pendingVerifyRunnable = () -> {

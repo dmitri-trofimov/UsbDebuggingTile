@@ -16,6 +16,7 @@ public final class WatchBridgeContract {
     public static final String PATH_SET_AUTO_DISABLE = "/watch/wireless_adb/auto_disable";
     public static final String PATH_SET_WIFI_KEEP_ALIVE = "/watch/wireless_adb/wifi_keep_alive";
     public static final String PATH_RESTART_WIRELESS_ADB = "/watch/wireless_adb/restart";
+    public static final String PATH_REQUEST_PERMISSIONS = "/watch/wireless_adb/request_permissions";
     public static final String PATH_STATE_SYNC = "/watch/wireless_adb/state_sync";
     public static final String PATH_STATE_DATA = "/watch/wireless_adb/state";
 
